@@ -604,7 +604,7 @@ function SettingsPage({onOpenPremium, currentUser, darkMode, onToggleDark, onLog
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 22/12-G · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 22/12-H · Fait avec ♥</p>
     </div>
   );
 }
@@ -3234,6 +3234,26 @@ function StoryViewer({ groups, startGroup, me, onClose, onDelete, actions, t }) 
         </div>
       </div>
     </div>
+  );
+}
+
+// Photo de profil avec anneau de story : un appui ouvre les stories de la personne (si elle en a)
+function StoryAvatar({ user, size = 72, stories = [], me, actions, onDelete, t }) {
+  const [open, setOpen] = useState(false);
+  const items = (stories || []).filter(s => s.user_id === user.id);
+  const has = items.length > 0;
+  const seen = readSeen();
+  const unseen = items.some(s => !seen[s.id]);
+  const group = has ? { user: items[0].author || user, items } : null;
+  const av = <Avatar user={user} size={size} t={t} />;
+  if (!has) return av;
+  return (
+    <>
+      <span onClick={() => setOpen(true)} style={{ display: "inline-flex", padding: 3, borderRadius: "50%", background: unseen ? t.gradient : t.border, cursor: "pointer" }}>
+        <span style={{ background: t.bg, borderRadius: "50%", padding: 3, display: "inline-flex" }}>{av}</span>
+      </span>
+      {open && <Portal><StoryViewer groups={[group]} startGroup={0} me={me} actions={actions} onClose={() => setOpen(false)} onDelete={onDelete || (() => {})} t={t} /></Portal>}
+    </>
   );
 }
 
