@@ -478,7 +478,6 @@ function MyProfilePage({currentUser, onUpdate, onBack, onGoSettings, startTab, f
   const viewPost = viewId ? posts.find(p=>p.id===viewId) : null;
   const myPosts = posts.filter(p=>p.user_id===currentUser.id);
   const myReposts = posts.filter(p=>p.reposts?.some(r=>r.user_id===currentUser.id));
-  const mySaved = posts.filter(p=>p.saves?.some(r=>r.user_id===currentUser.id));
   const shareProfile = () => {
     const text = `Retrouve-moi sur GrouZ : @${currentUser.pseudo}`;
     if (navigator.share) navigator.share({ title:"GrouZ", text, url: api.PUBLIC_URL }).catch(()=>{});
@@ -538,13 +537,13 @@ function MyProfilePage({currentUser, onUpdate, onBack, onGoSettings, startTab, f
             <Btn onClick={shareProfile} t={t} style={{flex:1,padding:"11px"}}>Partager le profil</Btn>
           </div>
           <div style={{display:"flex",borderBottom:`1px solid ${t.border}`,marginBottom:16}}>
-            {[["posts","▦"],["reposts","🔁"],["saved","🔖"],["friends",`👥 Amis${currentUser.friendReqs?.length?` (${currentUser.friendReqs.length})`:""}`]].map(([id,l])=>(
+            {[["posts","▦"],["reposts","🔁"],["friends",`👥 Amis${currentUser.friendReqs?.length?` (${currentUser.friendReqs.length})`:""}`]].map(([id,l])=>(
               <button key={id} onClick={()=>setTab(id)} style={{flex:1,padding:"10px",background:"none",border:"none",borderBottom:`2px solid ${tab===id?t.accent:"transparent"}`,color:tab===id?t.accent:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:13,cursor:"pointer"}}>{l}</button>
             ))}
           </div>
           {tab==="friends" ? friendsView : (() => {
-            const list = tab==="reposts" ? myReposts : tab==="saved" ? mySaved : myPosts;
-            const empty = tab==="reposts" ? "Tu n'as rien republié. Touche 🔁 sous un souvenir pour le republier sur ton profil." : tab==="saved" ? "Rien d'enregistré. Touche 🔖 sous un souvenir pour le retrouver ici (visible par toi seul)." : "Pas encore de souvenir. Partage tes sorties dans l'onglet Souvenirs !";
+            const list = tab==="reposts" ? myReposts : myPosts;
+            const empty = tab==="reposts" ? "Tu n'as rien republié. Touche 🔁 sous un souvenir pour le republier sur ton profil." : "Pas encore de souvenir. Partage tes sorties dans l'onglet Souvenirs !";
             return list.length===0
               ? <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:13,padding:"26px 10px"}}>{empty}</p>
               : <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:2}}>
@@ -597,7 +596,36 @@ function MyProfilePage({currentUser, onUpdate, onBack, onGoSettings, startTab, f
 // ════════════════════════════════════════════════════════════════════════════════
 // SETTINGS PAGE
 // ════════════════════════════════════════════════════════════════════════════════
-function SettingsPage({onOpenPremium, currentUser, darkMode, onToggleDark, onLogout, onBack, onChangePassword, onOpenBlocked, onDeleteAccount, blockedCount, t}) {
+function SavedPostsPage({ posts, me, actions, onClose, onOpenProfile, t }) {
+  const [viewId, setViewId] = useState(null);
+  const list = posts.filter(p=>p.saves?.some(r=>r.user_id===me.id));
+  const viewPost = viewId ? posts.find(p=>p.id===viewId) : null;
+  const F = "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  return (
+    <div style={{position:"fixed",inset:0,zIndex:240,background:t.bg,overflowY:"auto",paddingTop:"env(safe-area-inset-top, 0px)",paddingBottom:"env(safe-area-inset-bottom, 0px)"}}>
+      <div style={{maxWidth:600,margin:"0 auto",padding:"16px 16px 40px"}}>
+        <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:6}}>
+          <button onClick={onClose} aria-label="Retour" style={{background:"none",border:"none",color:t.text2,cursor:"pointer",padding:4,display:"flex"}}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
+          <h2 style={{fontFamily:F,fontSize:24,color:t.text,margin:0}}>Enregistrés</h2>
+        </div>
+        <p style={{fontFamily:F,fontSize:12,color:t.text3,margin:"0 0 16px 38px"}}>Visible par toi seul.</p>
+        {list.length===0
+          ? <p style={{textAlign:"center",color:t.text3,fontFamily:F,fontSize:13,padding:"40px 10px"}}>Rien d'enregistré. Touche 🔖 sous un souvenir pour le retrouver ici.</p>
+          : <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:2}}>
+              {list.map(p=>(
+                <div key={p.id} onClick={()=>setViewId(p.id)} style={{position:"relative",aspectRatio:"1",background:t.bg3,overflow:"hidden",cursor:"pointer"}}>
+                  {p.media_type==="video" ? <video src={p.url+"#t=0.1"} preload="metadata" muted playsInline style={{width:"100%",height:"100%",objectFit:"cover",pointerEvents:"none"}}/> : <img src={p.url} alt="" loading="lazy" decoding="async" style={{width:"100%",height:"100%",objectFit:"cover"}}/>}
+                  {p.media_type==="video"&&<span style={{position:"absolute",right:6,top:6,background:"rgba(0,0,0,0.55)",color:"#fff",borderRadius:6,fontSize:11,padding:"1px 6px"}}>▶</span>}
+                  <span style={{position:"absolute",left:5,bottom:5,background:"rgba(0,0,0,0.6)",color:"#fff",borderRadius:6,fontSize:10,padding:"1px 6px"}}>@{p.author?.pseudo}</span>
+                </div>))}
+            </div>}
+      </div>
+      {viewPost && <Portal><PostViewer post={viewPost} me={me} actions={actions} onClose={()=>setViewId(null)} onOpenProfile={u=>{ setViewId(null); onClose(); onOpenProfile(u); }} onDelete={()=>{}} t={t} /></Portal>}
+    </div>
+  );
+}
+
+function SettingsPage({savedCount=0, onOpenSaved, onOpenPremium, currentUser, darkMode, onToggleDark, onLogout, onBack, onChangePassword, onOpenBlocked, onDeleteAccount, blockedCount, t}) {
   const [copied, setCopied] = useState(false);
   const inviteLink = api.PUBLIC_URL;
   const msgEnc = encodeURIComponent(`Rejoins-moi sur GrouZ pour organiser des sorties : ${inviteLink}`);
@@ -629,6 +657,7 @@ function SettingsPage({onOpenPremium, currentUser, darkMode, onToggleDark, onLog
       </div>
 
       <p style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:11,color:t.text3,letterSpacing:"0.1em",marginBottom:10}}>APPARENCE</p>
+      <Row icon="🔖" label={`Enregistrés${savedCount?` (${savedCount})`:""}`} onClick={onOpenSaved} right={<span style={{color:t.text3}}>›</span>} />
       <Row icon={darkMode?"🌙":"☀️"} label={darkMode?"Mode sombre activé":"Mode clair activé"} right={<Toggle on={darkMode} onToggle={onToggleDark}/>} />
 
       <p style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:11,color:t.text3,letterSpacing:"0.1em",margin:"20px 0 10px"}}>INVITER DES CONTACTS</p>
@@ -660,7 +689,7 @@ function SettingsPage({onOpenPremium, currentUser, darkMode, onToggleDark, onLog
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 22/12-O · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 22/12-P · Fait avec ♥</p>
     </div>
   );
 }
@@ -4442,6 +4471,7 @@ export default function App() {
   const refreshPosts = useCallback(()=>api.listPosts().then(r=>setPosts(r.map(p=>({...p,author:shapeUser(p.author)})))).catch(console.error),[]);
   const refreshStories = useCallback(()=>api.listStories().then(r=>setStories(r.map(x=>({...x,author:shapeUser(x.author)})))).catch(console.error),[]);
   const [sharePost, setSharePost] = useState(null);
+  const [showSaved, setShowSaved] = useState(false);
   const [focusPostId, setFocusPostId] = useState(null);
   const postActions = {
     like: async (p) => {
@@ -5123,7 +5153,7 @@ export default function App() {
           {/* SETTINGS */}
           {page==="settings"&&(
             <div {...swipeBack(()=>setPage("profile"))} style={{paddingBottom:BOTTOM_NAV_H+16}}>
-              <SettingsPage onOpenPremium={()=>setShowPremium(true)} currentUser={me} darkMode={darkMode} onToggleDark={toggleDark} onLogout={handleLogout} onBack={()=>setPage("profile")} onChangePassword={()=>setShowPassword(true)} onOpenBlocked={()=>setShowBlocked(true)} onDeleteAccount={()=>setShowDelete(true)} blockedCount={blockedIds.length} t={t} />
+              <SettingsPage savedCount={posts.filter(p=>p.saves?.some(r=>r.user_id===me.id)).length} onOpenSaved={()=>setShowSaved(true)} onOpenPremium={()=>setShowPremium(true)} currentUser={me} darkMode={darkMode} onToggleDark={toggleDark} onLogout={handleLogout} onBack={()=>setPage("profile")} onChangePassword={()=>setShowPassword(true)} onOpenBlocked={()=>setShowBlocked(true)} onDeleteAccount={()=>setShowDelete(true)} blockedCount={blockedIds.length} t={t} />
             </div>
           )}
         </div>
@@ -5201,6 +5231,7 @@ export default function App() {
 
         {sharePost && <ShareModal post={sharePost} friends={allUsers.filter(u=>friendIds.includes(u.id))} onSend={sendPostToFriend} onClose={()=>setSharePost(null)} t={t} />}
         {calls.ui}
+        {showSaved && <Portal><SavedPostsPage posts={posts.filter(p=>!blockedIds.includes(p.user_id))} me={me} actions={postActions} onClose={()=>setShowSaved(false)} onOpenProfile={u=>setProfileUser(u)} t={t} /></Portal>}
         {/* ── PROFILE MODAL ── */}
         {profileUser&&(
           <ProfileModal
