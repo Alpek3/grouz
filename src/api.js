@@ -432,3 +432,11 @@ export const listStoryVotes = (storyId) =>
   supabase.from("story_votes").select("sticker_id, user_id, choice").eq("story_id", storyId).then(ok);
 export const voteStory = (storyId, stickerId, userId, choice) =>
   supabase.from("story_votes").upsert({ story_id: storyId, sticker_id: stickerId, user_id: userId, choice }, { onConflict: "story_id,sticker_id,user_id", ignoreDuplicates: true }).then(ok);
+
+// ── Abonnés / abonnements ──
+export const listFollows = () => supabase.from("follows").select("*").then(ok);
+export const followUser = (me, id) => supabase.from("follows").insert({ follower_id: me, followee_id: id }).then(ok);
+export const unfollowUser = (me, id) => supabase.from("follows").delete().eq("follower_id", me).eq("followee_id", id).then(ok);
+export const acceptFollow = (followerId, me) => supabase.from("follows").update({ status: "accepted" }).eq("follower_id", followerId).eq("followee_id", me).then(ok);
+export const declineFollow = (followerId, me) => supabase.from("follows").delete().eq("follower_id", followerId).eq("followee_id", me).then(ok);
+export const followCounts = async (uid) => { const r = ok(await supabase.rpc("follow_counts", { uid })); const x = Array.isArray(r) ? r[0] : r; return { followers: x?.followers || 0, following: x?.following || 0 }; };

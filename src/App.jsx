@@ -379,7 +379,7 @@ function DeleteAccountModal({ onConfirm, onClose, t }) {
   );
 }
 
-function ProfileModal({user, currentUser, onClose, onAddFriend, onOpenDM, onReport, onBlock, isFriend, hasPendingReq, userActs=[], onOpenActivity, stories=[], storyActions, posts=[], t}) {
+function ProfileModal({user, currentUser, onClose, onAddFriend, onOpenDM, onReport, onBlock, isFriend, hasPendingReq, userActs=[], onOpenActivity, stories=[], storyActions, posts=[], followState=null, followCounts=null, onFollow, onUnfollow, t}) {
   const isMe = user.id===currentUser.id;
   const [ptab, setPtab] = useState("posts");
   const [pView, setPView] = useState(null);
@@ -387,6 +387,7 @@ function ProfileModal({user, currentUser, onClose, onAddFriend, onOpenDM, onRepo
   const uReposts = posts.filter(p=>p.reposts?.some(r=>r.user_id===user.id));
   const pList = ptab==="reposts" ? uReposts : uPosts;
   const pViewPost = pView ? posts.find(p=>p.id===pView) : null;
+  const canSee = isMe || !user.is_private || isFriend || followState==="accepted";
   const [menu, setMenu] = useState(false);
   const [showActs, setShowActs] = useState(false);
   return (
@@ -412,6 +413,13 @@ function ProfileModal({user, currentUser, onClose, onAddFriend, onOpenDM, onRepo
           {user.bio&&<p style={{color:t.text2,fontSize:14,lineHeight:1.5,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif"}}>{user.bio}</p>}
           <SocialLinks user={user} t={t} />
         </div>
+        {followCounts && (
+          <div style={{display:"flex",justifyContent:"center",gap:36,marginBottom:16}}>
+            {[[followCounts.followers,"Abonnés"],[followCounts.following,"Abonnements"]].map(([n,l])=>(
+              <div key={l} style={{textAlign:"center"}}><div style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:19,fontWeight:700,color:t.text}}>{n}</div><div style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:11,color:t.text3}}>{l}</div></div>
+            ))}
+          </div>
+        )}
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:20}}>
           {[["Âge",user.age+" ans"],["Genre",user.gender]].map(([l,v])=>(
             <div key={l} style={{background:t.bg3,borderRadius:10,padding:"10px 8px",textAlign:"center"}}>
@@ -434,7 +442,10 @@ function ProfileModal({user, currentUser, onClose, onAddFriend, onOpenDM, onRepo
             </div>}
           </div>
         )}
-        {(uPosts.length>0||uReposts.length>0)&&(
+        {!canSee && (
+          <div style={{marginBottom:16,textAlign:"center",padding:"18px 10px",border:`1px solid ${t.border}`,borderRadius:12,color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:13}}>🔒 Ce compte est privé.<br/>Abonne-toi pour voir ses souvenirs.</div>
+        )}
+        {canSee&&(uPosts.length>0||uReposts.length>0)&&(
           <div style={{marginBottom:16}}>
             <div style={{display:"flex",borderBottom:`1px solid ${t.border}`,marginBottom:8}}>
               {[["posts",`▦ Souvenirs (${uPosts.length})`],["reposts",`🔁 Republiés (${uReposts.length})`]].map(([id,l])=>(
@@ -452,6 +463,13 @@ function ProfileModal({user, currentUser, onClose, onAddFriend, onOpenDM, onRepo
           </div>
         )}
         {pViewPost && <Portal><PostViewer post={pViewPost} me={currentUser} actions={storyActions} onClose={()=>setPView(null)} onOpenProfile={()=>{}} onDelete={()=>{}} t={t} /></Portal>}
+        {!isMe&&(
+          <div style={{display:"flex",gap:10,marginBottom:10}}>
+            {followState==="accepted" ? <Btn onClick={onUnfollow} t={t} style={{flex:1}}>Abonné ✓</Btn>
+              : followState==="pending" ? <Btn onClick={onUnfollow} t={t} style={{flex:1}}>⏳ Demandé · annuler</Btn>
+              : <Btn onClick={onFollow} accent t={t} style={{flex:1}}>{user.is_private?"🔒 Demander à suivre":"➕ Suivre"}</Btn>}
+          </div>
+        )}
         {!isMe&&(
           <div style={{display:"flex",gap:10}}>
             {isFriend ? (
@@ -471,13 +489,16 @@ function ProfileModal({user, currentUser, onClose, onAddFriend, onOpenDM, onRepo
 // ════════════════════════════════════════════════════════════════════════════════
 // MY PROFILE EDITOR
 // ════════════════════════════════════════════════════════════════════════════════
-function MyProfilePage({currentUser, onUpdate, onBack, onGoSettings, startTab, friendsView, posts=[], onDeletePost, onOpenProfile, actions, stories=[], onDeleteStory, t}) {
+function MyProfilePage({currentUser, onUpdate, onBack, onGoSettings, startTab, friendsView, renderPeople, posts=[], onDeletePost, onOpenProfile, actions, stories=[], onDeleteStory, t}) {
   const [mode, setMode] = useState("view");   // view = mon profil tel que les autres le voient · edit = modification
-  const [tab, setTab] = useState(startTab==="friends"?"friends":"posts");
+  const [tab, setTab] = useState("posts");
+  const [sheet, setSheet] = useState(startTab==="friends"?"friends":null);   // liste ouverte : friends | followers | following
   const [viewId, setViewId] = useState(null);
   const viewPost = viewId ? posts.find(p=>p.id===viewId) : null;
   const myPosts = posts.filter(p=>p.user_id===currentUser.id);
   const myReposts = posts.filter(p=>p.reposts?.some(r=>r.user_id===currentUser.id));
+  const tagRe = new RegExp("(^|[^A-Za-z0-9_.])@"+(currentUser.pseudo||"").replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(?![A-Za-z0-9_])","i");
+  const myTagged = posts.filter(p=>p.user_id!==currentUser.id && p.caption && tagRe.test(p.caption));
   const shareProfile = () => {
     const text = `Retrouve-moi sur GrouZ : @${currentUser.pseudo}`;
     if (navigator.share) navigator.share({ title:"GrouZ", text, url: api.PUBLIC_URL }).catch(()=>{});
@@ -527,9 +548,13 @@ function MyProfilePage({currentUser, onUpdate, onBack, onGoSettings, startTab, f
               : <p style={{color:t.text3,fontSize:13,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",margin:0}}>Ajoute une bio pour te présenter 👋</p>}
             <SocialLinks user={currentUser} t={t} />
           </div>
-          <div style={{display:"flex",justifyContent:"center",gap:26,marginBottom:18}}>
-            {[[myPosts.length,"Souvenirs","posts"],[myReposts.length,"Republiés","reposts"],[currentUser.friends?.length||0,"Amis","friends"]].map(([n,l,tb])=>(
-              <div key={l} onClick={()=>setTab(tb)} role="button" style={{textAlign:"center",cursor:"pointer",outline:tab===tb?"none":"none",borderBottom:`2px solid ${tab===tb?t.accent:"transparent"}`,paddingBottom:3}}><div style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:20,fontWeight:700,color:t.text}}>{n}</div><div style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,color:t.text3,letterSpacing:"0.06em"}}>{l.toUpperCase()}</div></div>
+          <div style={{display:"flex",justifyContent:"center",gap:30,marginBottom:18}}>
+            {[[currentUser.friends?.length||0,"Amis","friends",currentUser.friendReqs?.length||0],[currentUser.followers?.length||0,"Abonnés","followers",currentUser.followReqs?.length||0],[currentUser.following?.length||0,"Abonnements","following",0]].map(([n,l,tb,badge])=>(
+              <div key={l} onClick={()=>setSheet(tb)} role="button" style={{textAlign:"center",cursor:"pointer",position:"relative"}}>
+                <div style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:20,fontWeight:700,color:t.text}}>{n}</div>
+                <div style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12,color:t.text3}}>{l}</div>
+                {badge>0 && <span style={{position:"absolute",top:-4,right:-10,minWidth:16,height:16,borderRadius:8,background:t.accent,color:"#fff",fontSize:10,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",padding:"0 4px"}}>{badge}</span>}
+              </div>
             ))}
           </div>
           <div style={{display:"flex",gap:10,marginBottom:22}}>
@@ -537,13 +562,13 @@ function MyProfilePage({currentUser, onUpdate, onBack, onGoSettings, startTab, f
             <Btn onClick={shareProfile} t={t} style={{flex:1,padding:"11px"}}>Partager le profil</Btn>
           </div>
           <div style={{display:"flex",borderBottom:`1px solid ${t.border}`,marginBottom:16}}>
-            {[["posts","▦"],["reposts","🔁"],["friends",`👥 Amis${currentUser.friendReqs?.length?` (${currentUser.friendReqs.length})`:""}`]].map(([id,l])=>(
+            {[["posts","▦"],["reposts","🔁"],["tagged","🏷️"]].map(([id,l])=>(
               <button key={id} onClick={()=>setTab(id)} style={{flex:1,padding:"10px",background:"none",border:"none",borderBottom:`2px solid ${tab===id?t.accent:"transparent"}`,color:tab===id?t.accent:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:13,cursor:"pointer"}}>{l}</button>
             ))}
           </div>
-          {tab==="friends" ? friendsView : (() => {
-            const list = tab==="reposts" ? myReposts : myPosts;
-            const empty = tab==="reposts" ? "Tu n'as rien republié. Touche 🔁 sous un souvenir pour le republier sur ton profil." : "Pas encore de souvenir. Partage tes sorties dans l'onglet Souvenirs !";
+          {(() => {
+            const list = tab==="reposts" ? myReposts : tab==="tagged" ? myTagged : myPosts;
+            const empty = tab==="reposts" ? "Tu n'as rien republié. Touche 🔁 sous un souvenir pour le republier sur ton profil." : tab==="tagged" ? "Rien pour l'instant. Les souvenirs où tes amis t'@mentionnent dans la légende apparaissent ici." : "Pas encore de souvenir. Partage tes sorties dans l'onglet Souvenirs !";
             return list.length===0
               ? <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:13,padding:"26px 10px"}}>{empty}</p>
               : <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:2}}>
@@ -556,6 +581,17 @@ function MyProfilePage({currentUser, onUpdate, onBack, onGoSettings, startTab, f
                 </div>;
           })()}
           {viewPost && <Portal><PostViewer post={viewPost} me={currentUser} actions={actions} onClose={()=>setViewId(null)} onOpenProfile={onOpenProfile} onDelete={onDeletePost} t={t} /></Portal>}
+          {sheet && <Portal>
+            <div style={{position:"fixed",inset:0,zIndex:240,background:t.bg,overflowY:"auto",paddingTop:"env(safe-area-inset-top, 0px)",paddingBottom:"env(safe-area-inset-bottom, 0px)"}}>
+              <div style={{maxWidth:600,margin:"0 auto",padding:"16px 16px 40px"}}>
+                <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:16}}>
+                  <button onClick={()=>setSheet(null)} aria-label="Retour" style={{background:"none",border:"none",color:t.text2,cursor:"pointer",padding:4,display:"flex"}}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
+                  <h2 style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:24,color:t.text,margin:0}}>{sheet==="friends"?"Amis":sheet==="followers"?"Abonnés":"Abonnements"}</h2>
+                </div>
+                {sheet==="friends" ? friendsView : renderPeople(sheet, ()=>setSheet(null))}
+              </div>
+            </div>
+          </Portal>}
         </div>
       ) : (<>
       <div style={{display:"flex",flexDirection:"column",alignItems:"center",marginBottom:28}}>
@@ -596,6 +632,32 @@ function MyProfilePage({currentUser, onUpdate, onBack, onGoSettings, startTab, f
 // ════════════════════════════════════════════════════════════════════════════════
 // SETTINGS PAGE
 // ════════════════════════════════════════════════════════════════════════════════
+function FollowList({ kind, me, allUsers, onOpenProfile, onAccept, onDecline, onUnfollow, t }) {
+  const F = "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  const ids = kind==="followers" ? (me.followers||[]) : (me.following||[]);
+  const users = ids.map(id=>allUsers.find(u=>u.id===id)).filter(Boolean);
+  const reqs = kind==="followers" ? (me.followReqs||[]).map(id=>allUsers.find(u=>u.id===id)).filter(Boolean) : [];
+  const row = (u, right) => (
+    <div key={u.id} style={{display:"flex",alignItems:"center",gap:12,padding:"8px 0"}}>
+      <div onClick={()=>onOpenProfile(u)} style={{cursor:"pointer"}}><Avatar user={u} size={46} t={t}/></div>
+      <div onClick={()=>onOpenProfile(u)} style={{flex:1,minWidth:0,cursor:"pointer",fontFamily:F}}>
+        <div style={{color:t.text,fontWeight:700,fontSize:14}}>{u.pseudo}</div><div style={{color:t.text3,fontSize:12}}>{u.name}</div>
+      </div>{right}
+    </div>
+  );
+  return (
+    <div>
+      {reqs.length>0 && <>
+        <p style={{fontFamily:F,fontSize:11,color:t.accent,letterSpacing:"0.1em",margin:"0 0 6px"}}>🔒 DEMANDES D'ABONNEMENT ({reqs.length})</p>
+        {reqs.map(u=>row(u, <div style={{display:"flex",gap:6}}><Btn small accent onClick={()=>onAccept(u)} t={t}>Accepter</Btn><Btn small onClick={()=>onDecline(u)} t={t}>Refuser</Btn></div>))}
+        <div style={{height:14}}/>
+      </>}
+      {users.length===0 && reqs.length===0 && <p style={{textAlign:"center",color:t.text3,fontFamily:F,fontSize:13,padding:"40px 10px"}}>{kind==="followers"?"Personne ne t'a encore suivi.":"Tu ne suis encore personne. Ouvre un profil et touche « Suivre »."}</p>}
+      {users.map(u=>row(u, kind==="following" ? <Btn small onClick={()=>onUnfollow(u)} t={t}>Abonné ✓</Btn> : null))}
+    </div>
+  );
+}
+
 function SavedPostsPage({ posts, me, actions, onClose, onOpenProfile, t }) {
   const [viewId, setViewId] = useState(null);
   const list = posts.filter(p=>p.saves?.some(r=>r.user_id===me.id));
@@ -625,7 +687,7 @@ function SavedPostsPage({ posts, me, actions, onClose, onOpenProfile, t }) {
   );
 }
 
-function SettingsPage({savedCount=0, onOpenSaved, onOpenPremium, currentUser, darkMode, onToggleDark, onLogout, onBack, onChangePassword, onOpenBlocked, onDeleteAccount, blockedCount, t}) {
+function SettingsPage({isPrivate=false, onTogglePrivate, savedCount=0, onOpenSaved, onOpenPremium, currentUser, darkMode, onToggleDark, onLogout, onBack, onChangePassword, onOpenBlocked, onDeleteAccount, blockedCount, t}) {
   const [copied, setCopied] = useState(false);
   const inviteLink = api.PUBLIC_URL;
   const msgEnc = encodeURIComponent(`Rejoins-moi sur GrouZ pour organiser des sorties : ${inviteLink}`);
@@ -658,6 +720,8 @@ function SettingsPage({savedCount=0, onOpenSaved, onOpenPremium, currentUser, da
 
       <p style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:11,color:t.text3,letterSpacing:"0.1em",marginBottom:10}}>APPARENCE</p>
       <Row icon="🔖" label={`Enregistrés${savedCount?` (${savedCount})`:""}`} onClick={onOpenSaved} right={<span style={{color:t.text3}}>›</span>} />
+      <Row icon="🔒" label={isPrivate?"Compte privé : activé":"Compte privé : désactivé"} right={<Toggle on={isPrivate} onToggle={onTogglePrivate}/>} />
+      <p style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:11,color:t.text3,margin:"-2px 4px 12px"}}>Si ton compte est privé, seuls tes amis et les abonnés que tu acceptes voient tes souvenirs.</p>
       <Row icon={darkMode?"🌙":"☀️"} label={darkMode?"Mode sombre activé":"Mode clair activé"} right={<Toggle on={darkMode} onToggle={onToggleDark}/>} />
 
       <p style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:11,color:t.text3,letterSpacing:"0.1em",margin:"20px 0 10px"}}>INVITER DES CONTACTS</p>
@@ -689,7 +753,7 @@ function SettingsPage({savedCount=0, onOpenSaved, onOpenPremium, currentUser, da
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 22/12-P · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 22/12-Q · Fait avec ♥</p>
     </div>
   );
 }
@@ -3729,7 +3793,7 @@ function GalleryPage({ me, posts, stories, activities, friendIds, friendUsers, a
       </div>
       <StoriesBar me={me} stories={stories} onOpenCamera={()=>setStoryCam(true)} onOpen={(i,groups)=>setStoryView({ i, groups })} t={t} />
       <div style={{display:"flex",borderBottom:`1px solid ${t.border}`,margin:"4px 0 12px"}}>
-        {[["all","🌍 Tout le monde"],["friends","👥 Mes amis"]].map(([id,l])=>(
+        {[["all","🌍 Tout le monde"],["friends","👥 Abonnements"]].map(([id,l])=>(
           <button key={id} onClick={()=>{ setScope(id); setLim(8); }} style={{flex:1,padding:"10px",background:"none",border:"none",borderBottom:`2px solid ${scope===id?t.accent:"transparent"}`,color:scope===id?t.accent:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:13,cursor:"pointer"}}>{l}</button>
         ))}
       </div>
@@ -4472,6 +4536,8 @@ export default function App() {
   const refreshStories = useCallback(()=>api.listStories().then(r=>setStories(r.map(x=>({...x,author:shapeUser(x.author)})))).catch(console.error),[]);
   const [sharePost, setSharePost] = useState(null);
   const [showSaved, setShowSaved] = useState(false);
+  const [follows, setFollows] = useState([]);
+  const [fCounts, setFCounts] = useState(null);
   const [focusPostId, setFocusPostId] = useState(null);
   const postActions = {
     like: async (p) => {
@@ -4511,7 +4577,19 @@ export default function App() {
   const friendIds = me0 ? friendships.filter(f=>f.status==="accepted").map(f=>f.requester_id===me0.id?f.addressee_id:f.requester_id) : [];
   const reqIds = me0 ? friendships.filter(f=>f.status==="pending"&&f.addressee_id===me0.id).map(f=>f.requester_id) : [];
   useEffect(()=>{ if (profileUser && me0 && profileUser.id!==me0.id) api.recordProfileView(profileUser.id); },[profileUser?.id]);
-  const me = me0 ? { ...me0, friends: friendIds, friendReqs: reqIds } : null;
+  const refreshFollows = useCallback(()=>api.listFollows().then(setFollows).catch(()=>{}),[]);
+  useEffect(()=>{ if (me0?.id) refreshFollows(); },[me0?.id]);
+  const followingIds = me0 ? follows.filter(f=>f.follower_id===me0.id&&f.status==="accepted").map(f=>f.followee_id) : [];
+  const followerIds = me0 ? follows.filter(f=>f.followee_id===me0.id&&f.status==="accepted").map(f=>f.follower_id) : [];
+  const followReqIds = me0 ? follows.filter(f=>f.followee_id===me0.id&&f.status==="pending").map(f=>f.follower_id) : [];
+  const followState = id => { const f = follows.find(x=>x.follower_id===me0?.id&&x.followee_id===id); return f ? f.status : null; };
+  const followUser = async (u) => { try { await api.followUser(me0.id, u.id); await refreshFollows(); } catch(e) { fail(e); } };
+  const unfollowUser = async (u) => { try { await api.unfollowUser(me0.id, u.id); await refreshFollows(); } catch(e) { fail(e); } };
+  const acceptFollower = async (u) => { try { await api.acceptFollow(u.id, me0.id); await refreshFollows(); } catch(e) { fail(e); } };
+  const declineFollower = async (u) => { try { await api.declineFollow(u.id, me0.id); await refreshFollows(); } catch(e) { fail(e); } };
+  useEffect(()=>{ setFCounts(null); if (profileUser) api.followCounts(profileUser.id).then(setFCounts).catch(()=>{}); },[profileUser?.id, follows]);
+  const me = me0 ? { ...me0, friends: friendIds, friendReqs: reqIds, followers: followerIds, following: followingIds, followReqs: followReqIds } : null;
+  const renderPeople = (kind, close) => <FollowList kind={kind} me={me} allUsers={allUsers} onOpenProfile={u=>{ close(); setProfileUser(u); }} onAccept={acceptFollower} onDecline={declineFollower} onUnfollow={unfollowUser} t={t} />;
   const isFriend = id => friendIds.includes(id);
   const calls = useCalls(me0?.id, id=>friendIds.includes(id), id=>allUsers.find(u=>u.id===id) || groups.flatMap(g=>g.memberUsers).find(u=>u.id===id), id=>groups.find(g=>g.id===id), t);
   const hasPendingReq = id => friendships.some(f=>f.status==="pending"&&f.requester_id===me0?.id&&f.addressee_id===id);
@@ -4673,6 +4751,7 @@ export default function App() {
       })();
       return;
     }
+    if (kind==="follow" || kind==="follow_request") { refreshFollows(); const u = allUsers.find(x=>x.id===n.ref_id); if (u) setProfileUser(u); else setPage("profile"); return; }
     if (kind==="friend_request" || kind==="friend_accepted") { refreshFriends(); setPage("friends"); return; }
     let actId = n.ref_id;
     if (!actId) {
@@ -5130,14 +5209,14 @@ export default function App() {
           {page==="gallery"&&(
             <div style={{paddingBottom:BOTTOM_NAV_H+16}}>
               <GalleryPage me={me} posts={posts.filter(p=>!blockedIds.includes(p.user_id))} stories={stories.filter(x=>!blockedIds.includes(x.user_id))} activities={activities}
-                friendIds={friendIds} friendUsers={allUsers.filter(u=>friendIds.includes(u.id))} actions={postActions} focusPostId={focusPostId} onFocusDone={()=>setFocusPostId(null)} onOpenProfile={setProfileUser} onAddPost={handleAddPost} onDeletePost={handleDeletePost} onAddStory={handleAddStory} onDeleteStory={handleDeleteStory} t={t} />
+                friendIds={[...new Set([...friendIds, ...followingIds])]} friendUsers={allUsers.filter(u=>friendIds.includes(u.id))} actions={postActions} focusPostId={focusPostId} onFocusDone={()=>setFocusPostId(null)} onOpenProfile={setProfileUser} onAddPost={handleAddPost} onDeletePost={handleDeletePost} onAddStory={handleAddStory} onDeleteStory={handleDeleteStory} t={t} />
             </div>
           )}
 
           {/* AMIS : dans le profil */}
           {page==="friends"&&(
             <div {...swipeBack(()=>setPage("home"))} style={{paddingBottom:BOTTOM_NAV_H+16}}>
-              <MyProfilePage currentUser={me} startTab="friends" onUpdate={updateCurrentUser} onBack={()=>setPage("home")} onGoSettings={()=>setPage("settings")} posts={posts} onDeletePost={handleDeletePost} onOpenProfile={setProfileUser} actions={postActions} stories={stories} onDeleteStory={handleDeleteStory}
+              <MyProfilePage renderPeople={renderPeople} currentUser={me} startTab="friends" onUpdate={updateCurrentUser} onBack={()=>setPage("home")} onGoSettings={()=>setPage("settings")} posts={posts} onDeletePost={handleDeletePost} onOpenProfile={setProfileUser} actions={postActions} stories={stories} onDeleteStory={handleDeleteStory}
                 friendsView={<FriendsPage currentUser={me} allUsers={allUsers} onOpenProfile={setProfileUser} onAcceptFriend={acceptFriendReq} onOpenDM={openDM} embedded t={t} />} t={t} />
             </div>
           )}
@@ -5145,7 +5224,7 @@ export default function App() {
           {/* MY PROFILE */}
           {page==="profile"&&(
             <div {...swipeBack(()=>setPage("home"))} style={{paddingBottom:BOTTOM_NAV_H+16}}>
-              <MyProfilePage currentUser={me} onUpdate={updateCurrentUser} onBack={()=>setPage("home")} onGoSettings={()=>setPage("settings")} posts={posts} onDeletePost={handleDeletePost} onOpenProfile={setProfileUser} actions={postActions} stories={stories} onDeleteStory={handleDeleteStory}
+              <MyProfilePage renderPeople={renderPeople} currentUser={me} onUpdate={updateCurrentUser} onBack={()=>setPage("home")} onGoSettings={()=>setPage("settings")} posts={posts} onDeletePost={handleDeletePost} onOpenProfile={setProfileUser} actions={postActions} stories={stories} onDeleteStory={handleDeleteStory}
                 friendsView={<FriendsPage currentUser={me} allUsers={allUsers} onOpenProfile={setProfileUser} onAcceptFriend={acceptFriendReq} onOpenDM={openDM} embedded t={t} />} t={t} />
             </div>
           )}
@@ -5153,7 +5232,7 @@ export default function App() {
           {/* SETTINGS */}
           {page==="settings"&&(
             <div {...swipeBack(()=>setPage("profile"))} style={{paddingBottom:BOTTOM_NAV_H+16}}>
-              <SettingsPage savedCount={posts.filter(p=>p.saves?.some(r=>r.user_id===me.id)).length} onOpenSaved={()=>setShowSaved(true)} onOpenPremium={()=>setShowPremium(true)} currentUser={me} darkMode={darkMode} onToggleDark={toggleDark} onLogout={handleLogout} onBack={()=>setPage("profile")} onChangePassword={()=>setShowPassword(true)} onOpenBlocked={()=>setShowBlocked(true)} onDeleteAccount={()=>setShowDelete(true)} blockedCount={blockedIds.length} t={t} />
+              <SettingsPage isPrivate={!!me.is_private} onTogglePrivate={async()=>{ try { await api.updateProfile(me0.id,{is_private:!me.is_private}); await refreshMe(); } catch(e) { fail(e); } }} savedCount={posts.filter(p=>p.saves?.some(r=>r.user_id===me.id)).length} onOpenSaved={()=>setShowSaved(true)} onOpenPremium={()=>setShowPremium(true)} currentUser={me} darkMode={darkMode} onToggleDark={toggleDark} onLogout={handleLogout} onBack={()=>setPage("profile")} onChangePassword={()=>setShowPassword(true)} onOpenBlocked={()=>setShowBlocked(true)} onDeleteAccount={()=>setShowDelete(true)} blockedCount={blockedIds.length} t={t} />
             </div>
           )}
         </div>
@@ -5245,6 +5324,7 @@ export default function App() {
             onBlock={()=>blockUser(profileUser)}
             isFriend={isFriend(profileUser.id)}
             hasPendingReq={hasPendingReq(profileUser.id)}
+            followState={followState(profileUser.id)} followCounts={fCounts} onFollow={()=>followUser(profileUser)} onUnfollow={()=>unfollowUser(profileUser)}
             userActs={activities.filter(a=>a.creator?.id===profileUser.id)}
             onOpenActivity={a=>{ setProfileUser(null); setSelected(a); setDetailBack(page==='detail'?'home':page); setPage('detail'); }}
             t={t}
