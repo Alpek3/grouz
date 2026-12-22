@@ -631,7 +631,7 @@ function SettingsPage({onOpenPremium, currentUser, darkMode, onToggleDark, onLog
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 22/12-M · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 22/12-N · Fait avec ♥</p>
     </div>
   );
 }
@@ -4609,8 +4609,10 @@ export default function App() {
   // ── Fil d'accueil : les sorties les plus proches de toi en premier (toutes catégories) ──
   const feed = (() => {
     const items = filtered.map(a => ({ a, km: userPos && a.lat != null ? distKm(userPos, { lat: a.lat, lng: a.lng }) : null }));
-    if (!userPos) return items;
-    return items.sort((x, y) => (x.km == null) - (y.km == null) || (x.km ?? 0) - (y.km ?? 0));
+    // Par tranches de distance (≤15 km, ≤50 km, ≤150 km, plus loin) ; dans chaque tranche, la sortie la plus proche dans le temps passe en premier
+    const band = km => km == null ? 4 : km <= 15 ? 0 : km <= 50 ? 1 : km <= 150 ? 2 : 3;
+    const when = a => (a.date || "9999") + " " + (a.time || "");
+    return items.sort((x, y) => (userPos ? band(x.km) - band(y.km) : 0) || when(x.a).localeCompare(when(y.a)) || (x.km ?? 0) - (y.km ?? 0));
   })();
 
   // ── Liste des conversations (dernier message par ami) ──────────────────────
