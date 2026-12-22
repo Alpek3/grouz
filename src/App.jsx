@@ -4,7 +4,8 @@ import * as api from "./api";
 import * as billing from "./billing";
 import * as push from "./push";
 import * as ads from "./ads";
-import { registerPlugin } from "@capacitor/core";
+import { registerPlugin, Capacitor } from "@capacitor/core";
+import { TRACKS, MUSIC_MOODS } from "./music";
 import { gifsEnabled, gifProvider, searchGifs } from "./gifs";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -603,7 +604,7 @@ function SettingsPage({onOpenPremium, currentUser, darkMode, onToggleDark, onLog
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 22/12-E · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 22/12-F · Fait avec ♥</p>
     </div>
   );
 }
@@ -2419,10 +2420,84 @@ const STAGE = { position:"relative", width:"min(100%, calc(100dvh * 9 / 16))", a
 const STORY_COLORS = ["#FFFFFF","#000000","#FFD60A","#FF375F","#30D158","#0A84FF","#BF5AF2"];
 const STORY_EMOJIS = "😀 😂 🥹 😍 🥰 😎 🤩 😭 😅 🙃 😉 😮 🤯 🥳 😴 🤔 🙌 👏 🙏 💪 👍 👎 👀 ✌️ 🤞 🫶 ❤️ 🧡 💛 💚 💙 💜 🖤 💔 🔥 ✨ 🎉 🎊 🎈 🎵 🎶 🍕 🍔 🍟 🍻 🥂 🍷 ☕ 🍰 🍦 ⚽ 🏀 🎮 🎲 🎬 🎤 🌙 ⭐ ☀️ 🌈 🌊 🌴 🏖️ ⛰️ 🚗 ✈️ 📍 💃 🕺 🎂 💯 ✅ ❗".split(" ");
 
+const STORY_FILTERS = [
+  { id: "normal", name: "Normal", css: "none" },
+  { id: "clarendon", name: "Clarendon", css: "contrast(1.2) saturate(1.35)" },
+  { id: "gingham", name: "Gingham", css: "brightness(1.05) hue-rotate(-10deg) saturate(0.9) contrast(0.95)" },
+  { id: "moon", name: "Moon", css: "grayscale(1) contrast(1.1) brightness(1.1)" },
+  { id: "lark", name: "Lark", css: "contrast(0.9) brightness(1.1) saturate(1.25)" },
+  { id: "reyes", name: "Reyes", css: "sepia(0.22) brightness(1.1) contrast(0.85) saturate(0.75)" },
+  { id: "juno", name: "Juno", css: "saturate(1.4) contrast(1.1) hue-rotate(-8deg)" },
+  { id: "slumber", name: "Slumber", css: "saturate(0.66) brightness(1.05) sepia(0.2)" },
+  { id: "aden", name: "Aden", css: "hue-rotate(-20deg) contrast(0.9) saturate(0.85) brightness(1.2)" },
+  { id: "crema", name: "Crema", css: "sepia(0.25) contrast(1.05) brightness(1.05) saturate(0.9)" },
+  { id: "noir", name: "Noir", css: "grayscale(1) contrast(1.35) brightness(0.95)" },
+  { id: "vivid", name: "Vivid", css: "saturate(1.8) contrast(1.1)" },
+];
+const filterCssOf = (overlays) => { const f = (overlays || []).find(o => o.kind === "filter"); return STORY_FILTERS.find(x => x.id === f?.f)?.css || "none"; };
+
+const STORY_ANIMS = {
+  pulse: "gzPulse 1.2s ease-in-out infinite", beat: "gzBeat 0.9s ease-in-out infinite", bounce: "gzBounce 0.9s ease-in-out infinite",
+  spin: "gzSpin 3s linear infinite", shake: "gzShake 0.6s ease-in-out infinite", float: "gzFloat 2.4s ease-in-out infinite",
+  wave: "gzWave 1s ease-in-out infinite", pop: "gzPop 1.6s ease-in-out infinite",
+};
+const ANIM_ORDER = [null, "pulse", "bounce", "beat", "spin", "shake", "float", "wave", "pop"];
+const ANIM_EMOJIS = [["🔥","pulse"],["❤️","beat"],["💃","bounce"],["🕺","bounce"],["🎉","pop"],["⭐","spin"],["😂","shake"],["👀","shake"],["🎈","float"],["🚀","float"],["✨","pop"],["💯","pulse"],["🍻","shake"],["👋","wave"],["🦄","float"],["🌈","pulse"],["🥳","bounce"],["😍","beat"],["🎶","float"],["⚽","bounce"]];
+const STORY_CSS = `@keyframes gzPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.2)}}
+@keyframes gzBeat{0%,40%,100%{transform:scale(1)}15%{transform:scale(1.25)}30%{transform:scale(1.05)}}
+@keyframes gzBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-14%)}}
+@keyframes gzSpin{to{transform:rotate(360deg)}}
+@keyframes gzShake{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(9deg)}}
+@keyframes gzFloat{0%,100%{transform:translateY(5%) rotate(-4deg)}50%{transform:translateY(-8%) rotate(4deg)}}
+@keyframes gzWave{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(24deg)}}
+@keyframes gzPop{0%,100%{transform:scale(0.82) rotate(-8deg)}50%{transform:scale(1.2) rotate(8deg)}}
+@keyframes gzEq{0%,100%{transform:scaleY(0.3)}50%{transform:scaleY(1)}}`;
+
+const itemBox = (o) => ({
+  position: "absolute", left: `${o.x * 100}%`, top: `${o.y * 100}%`, transform: "translate(-50%,-50%)", fontSize: `${o.size}cqw`, lineHeight: 1.15,
+  whiteSpace: o.kind === "music" ? "nowrap" : "pre-wrap", textAlign: "center", maxWidth: "92cqw", wordBreak: "break-word",
+  ...(o.kind === "music" ? {} : o.pill
+    ? { background: "#fff", color: "#000", padding: "0.25em 0.65em", borderRadius: "0.6em", fontWeight: 700 }
+    : { color: o.color || "#fff", background: o.bg ? "rgba(0,0,0,0.55)" : "none", padding: o.kind === "text" && o.bg ? "0.2em 0.5em" : 0, borderRadius: "0.35em", fontWeight: o.kind === "text" ? 700 : 400, textShadow: o.kind === "text" && !o.bg ? "0 1px 6px rgba(0,0,0,0.5)" : "none" }),
+});
+function ItemBody({ o }) {
+  if (o.kind === "music") return (
+    <div style={{ display: "flex", alignItems: "center", gap: "0.55em", background: "#fff", color: "#000", borderRadius: "0.7em", padding: "0.35em 0.8em 0.35em 0.35em", fontFamily: IG_FONT, textAlign: "left" }}>
+      <div style={{ width: "2.3em", height: "2.3em", borderRadius: "0.45em", background: `linear-gradient(135deg,${o.c1 || "#E8008A"},${o.c2 || "#7B2FF7"})`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.1em" }}>🎵</div>
+      <div style={{ maxWidth: "11em", overflow: "hidden" }}>
+        <div style={{ fontWeight: 700, fontSize: "0.85em", textOverflow: "ellipsis", overflow: "hidden" }}>{o.title}</div>
+        <div style={{ fontSize: "0.68em", opacity: 0.6, textOverflow: "ellipsis", overflow: "hidden" }}>{o.artist}</div>
+      </div>
+      <div style={{ display: "flex", alignItems: "flex-end", gap: "0.14em", height: "1.1em" }}>
+        {[0, 0.2, 0.4].map(d => <span key={d} style={{ width: "0.16em", height: "100%", background: "#000", borderRadius: 2, transformOrigin: "bottom", animation: `gzEq 0.9s ease-in-out ${d}s infinite` }} />)}
+      </div>
+    </div>
+  );
+  const a = o.anim && STORY_ANIMS[o.anim];
+  return a ? <span style={{ display: "inline-block", animation: a }}>{o.text}</span> : o.text;
+}
+const strokeD = (pts) => pts.length < 2 ? `M${pts[0][0] * 900} ${pts[0][1] * 1600}l0.1 0` : pts.map((p, i) => (i ? "L" : "M") + (p[0] * 900).toFixed(1) + " " + (p[1] * 1600).toFixed(1)).join(" ");
+function DrawLayer({ strokes, extra, ...rest }) {
+  const all = extra ? [...(strokes || []), extra] : (strokes || []);
+  return (
+    <svg viewBox="0 0 900 1600" preserveAspectRatio="none" {...rest} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", ...(rest.style || {}) }}>
+      <defs><filter id="gzGlow" filterUnits="userSpaceOnUse" x="0" y="0" width="900" height="1600"><feGaussianBlur stdDeviation="9" /></filter></defs>
+      {all.map((st, i) => {
+        const d = strokeD(st.p), base = { fill: "none", strokeLinecap: "round", strokeLinejoin: "round" };
+        if (st.k === "neon") return <g key={i}><path d={d} {...base} stroke={st.c} strokeWidth={st.w * 2} opacity="0.85" filter="url(#gzGlow)" /><path d={d} {...base} stroke="#fff" strokeWidth={st.w * 0.7} /></g>;
+        if (st.k === "marker") return <path key={i} d={d} {...base} stroke={st.c} strokeWidth={st.w * 2.4} strokeOpacity="0.5" />;
+        return <path key={i} d={d} {...base} stroke={st.c} strokeWidth={st.w} />;
+      })}
+    </svg>
+  );
+}
 function StoryOverlays({ overlays }) {
-  return (overlays || []).map(o => (
-    <div key={o.id} style={{ position:"absolute", left:`${o.x*100}%`, top:`${o.y*100}%`, transform:"translate(-50%,-50%)", fontSize:`${o.size}cqw`, lineHeight:1.15, color:o.color || "#fff", background:o.bg ? "rgba(0,0,0,0.55)" : "none", padding:o.kind==="text" && o.bg ? "0.2em 0.5em" : 0, borderRadius:"0.35em", fontWeight:o.kind==="text" ? 700 : 400, whiteSpace:"pre-wrap", textAlign:"center", maxWidth:"92cqw", textShadow:o.kind==="text" && !o.bg ? "0 1px 6px rgba(0,0,0,0.5)" : "none", pointerEvents:"none", wordBreak:"break-word" }}>{o.text}</div>
-  ));
+  const list = overlays || [], draw = list.find(o => o.kind === "draw");
+  return (<>
+    <style>{STORY_CSS}</style>
+    {draw && <DrawLayer strokes={draw.strokes} style={{ pointerEvents: "none" }} />}
+    {list.filter(o => o.kind !== "draw" && o.kind !== "filter").map(o => <div key={o.id} style={{ ...itemBox(o), pointerEvents: "none" }}><ItemBody o={o} /></div>)}
+  </>);
 }
 
 const IG_FONT = "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif";
@@ -2436,7 +2511,10 @@ const IcoMusic = () => ICO(<><path d="M9 18V6l11-2v12" /><circle cx="6.5" cy="18
 const IcoSend = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>;
 
 // ── CAMÉRA DE STORY (comme Instagram) : aperçu plein écran, photo (appui), vidéo (appui long), galerie, retourner la caméra ──
+const MediaPlugin = registerPlugin("Media");
 function StoryCamera({ onClose, onFile }) {
+  const [thumb, setThumb] = useState(null);
+  useEffect(() => { let off = false; (async () => { try { if (Capacitor.getPlatform() !== "ios") return; const r = await MediaPlugin.getMedias({ quantity: 1, types: "all", thumbnailWidth: 240, thumbnailHeight: 240, thumbnailQuality: 70 }); const d = r?.medias?.[0]?.data; if (d && !off) setThumb(d.startsWith("data:") ? d : "data:image/jpeg;base64," + d); } catch {} })(); return () => { off = true; }; }, []);
   const vref = useRef(null), stream = useRef(null), recRef = useRef(null), chunks = useRef([]);
   const galleryInput = useRef(null), holdTimer = useRef(null), recStart = useRef(0), raf = useRef(0), down = useRef(false);
   const [facing, setFacing] = useState("environment");
@@ -2505,7 +2583,7 @@ function StoryCamera({ onClose, onFile }) {
       {/* bas */}
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "30px 24px calc(18px + env(safe-area-inset-bottom, 0px))", background: "linear-gradient(transparent,rgba(0,0,0,0.45))" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", maxWidth: 420, margin: "0 auto" }}>
-          <button onClick={() => galleryInput.current?.click()} style={{ width: 46, height: 46, borderRadius: 10, border: "2px solid #fff", background: "rgba(255,255,255,0.15)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 0, opacity: recording ? 0 : 1 }} aria-label="Galerie"><IcoGallery /></button>
+          <button onClick={() => galleryInput.current?.click()} style={{ width: 46, height: 46, borderRadius: 10, border: "2px solid #fff", background: "rgba(255,255,255,0.15)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 0, opacity: recording ? 0 : 1, overflow: "hidden", backgroundImage: thumb ? `url(${thumb})` : "none", backgroundSize: "cover", backgroundPosition: "center" }} aria-label="Galerie">{!thumb && <IcoGallery />}</button>
           <div onPointerDown={pDown} onPointerUp={pUp} onPointerCancel={pUp} onContextMenu={e => e.preventDefault()}
             style={{ position: "relative", width: 92, height: 92, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", touchAction: "none", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }} aria-label="Photo ou vidéo">
             <svg width="92" height="92" viewBox="0 0 92 92" style={{ position: "absolute", transform: recording ? "scale(1.12)" : "none", transition: "transform .15s" }}>
@@ -2530,23 +2608,38 @@ function StoryEditor({ file, me, onCancel, onPublish, t }) {
   const [items, setItems] = useState([]);
   const [sel, setSel] = useState(null);
   const [ed, setEd] = useState(null);
-  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [sheet, setSheet] = useState(null); // null | "stickers" | "music"
+  const [stab, setStab] = useState("emoji");
   const [music, setMusic] = useState(null);
   const [busy, setBusy] = useState(false);
   const [box, setBox] = useState({ w: 0, h: 0 });
-  const areaRef = useRef(null), stageRef = useRef(null), musicInput = useRef(null), audioRef = useRef(null);
-  const drag = useRef(null), ptrs = useRef(new Map()), pinch = useRef(null);
+  const [fi, setFi] = useState(0), [fname, setFname] = useState(""), [filtersOpen, setFiltersOpen] = useState(false), [poster, setPoster] = useState(null);
+  const [drawing, setDrawing] = useState(false), [strokes, setStrokes] = useState([]), [live, setLive] = useState(null);
+  const [brush, setBrush] = useState({ k: "pen", c: "#FFFFFF", w: 14 });
+  const [q, setQ] = useState(""), [mood, setMood] = useState("Pour toi"), [prevId, setPrevId] = useState(null);
+  const areaRef = useRef(null), stageRef = useRef(null), musicInput = useRef(null), audioRef = useRef(null), prevAudio = useRef(null), fnameT = useRef(0);
+  const drag = useRef(null), ptrs = useRef(new Map()), pinch = useRef(null), swipe = useRef(null), liveRef = useRef(null);
   const uid = () => Math.random().toString(36).slice(2, 9);
+  const filter = STORY_FILTERS[fi];
 
-  // taille de la scène 9:16 calculée sur la zone disponible (fiable sur iPhone)
   useEffect(() => {
     const el = areaRef.current; if (!el) return;
     const fit = () => { const w = el.clientWidth, h = el.clientHeight; const sw = Math.min(w, h * 9 / 16); setBox({ w: Math.floor(sw), h: Math.floor(sw * 16 / 9) }); };
     fit(); const ro = new ResizeObserver(fit); ro.observe(el); window.addEventListener("resize", fit);
     return () => { ro.disconnect(); window.removeEventListener("resize", fit); };
   }, []);
+  useEffect(() => () => { try { prevAudio.current?.pause(); } catch {} clearTimeout(fnameT.current); }, []);
 
+  // vignette pour les filtres des vidéos : on capture la première image
+  const grabPoster = (e) => { try { const v = e.currentTarget, c = document.createElement("canvas"); c.width = 120; c.height = 160; c.getContext("2d").drawImage(v, 0, 0, 120, 160); setPoster(c.toDataURL("image/jpeg", 0.6)); } catch {} };
+
+  const flash = (txt) => { setFname(txt); clearTimeout(fnameT.current); fnameT.current = setTimeout(() => setFname(""), 900); };
+  const pickFilter = (n) => { setFi(n); flash(STORY_FILTERS[n].name); };
+  const cycleFilter = (d) => pickFilter((fi + d + STORY_FILTERS.length) % STORY_FILTERS.length);
+
+  // ── éléments (texte / emoji / stickers) : glisser + pincer
   const down = (e, o) => {
+    if (drawing) return;
     e.stopPropagation(); try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
     ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); setSel(o.id);
     if (ptrs.current.size === 2) { const [a, b] = [...ptrs.current.values()]; pinch.current = { id: o.id, d: Math.hypot(a.x - b.x, a.y - b.y), size: items.find(i => i.id === o.id)?.size || 8 }; drag.current = null; }
@@ -2556,7 +2649,7 @@ function StoryEditor({ file, me, onCancel, onPublish, t }) {
     if (!ptrs.current.has(e.pointerId)) return; ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch.current && ptrs.current.size >= 2) {
       const [a, b] = [...ptrs.current.values()], d = Math.hypot(a.x - b.x, a.y - b.y), p = pinch.current;
-      setItems(arr => arr.map(o => o.id === p.id ? { ...o, size: Math.min(45, Math.max(3, p.size * d / (p.d || 1))) } : o)); return;
+      setItems(arr => arr.map(o => o.id === p.id ? { ...o, size: Math.min(45, Math.max(2.5, p.size * d / (p.d || 1))) } : o)); return;
     }
     const dr = drag.current, st = stageRef.current; if (!dr || !st) return;
     const r = st.getBoundingClientRect();
@@ -2565,95 +2658,239 @@ function StoryEditor({ file, me, onCancel, onPublish, t }) {
   };
   const up = (e) => { ptrs.current.delete(e.pointerId); if (ptrs.current.size < 2) pinch.current = null; if (ptrs.current.size === 0) drag.current = null; };
 
-  const addEmoji = (em) => { const id = uid(); setItems(a => [...a, { id, kind: "emoji", text: em, x: 0.5, y: 0.5, size: 18 }]); setSel(id); setEmojiOpen(false); };
+  // ── fond : glisser = changer de filtre (comme Instagram) ; en mode dessin = tracer
+  const stageDown = (e) => {
+    if (drawing) {
+      const r = stageRef.current.getBoundingClientRect();
+      try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+      liveRef.current = { ...brush, p: [[(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]] }; setLive({ ...liveRef.current }); return;
+    }
+    setSel(null); swipe.current = { x: e.clientX, y: e.clientY };
+  };
+  const stageMove = (e) => {
+    if (!drawing || !liveRef.current) return;
+    const r = stageRef.current.getBoundingClientRect();
+    liveRef.current.p.push([(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]); setLive({ ...liveRef.current });
+  };
+  const stageUp = (e) => {
+    if (drawing) { if (liveRef.current) { const st = liveRef.current; liveRef.current = null; setLive(null); setStrokes(a => [...a, st]); } return; }
+    const s0 = swipe.current; swipe.current = null; if (!s0) return;
+    const dx = e.clientX - s0.x, dy = e.clientY - s0.y;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) cycleFilter(dx < 0 ? 1 : -1);
+  };
+
+  const addEmoji = (em, anim) => { const id = uid(); setItems(a => [...a, { id, kind: "emoji", text: em, x: 0.5, y: 0.5, size: 18, anim: anim || null }]); setSel(id); setSheet(null); };
+  const addPill = (text) => { const id = uid(); setItems(a => [...a, { id, kind: "text", pill: true, text, x: 0.5, y: 0.5, size: 6 }]); setSel(id); setSheet(null); };
   const saveText = () => {
     const v = ed.text.trim();
     if (!v) { if (ed.id) setItems(a => a.filter(o => o.id !== ed.id)); setEd(null); return; }
     if (ed.id) setItems(a => a.map(o => o.id === ed.id ? { ...o, text: v, color: ed.color, bg: ed.bg } : o));
-    else { const id = uid(); setItems(a => [...a, { id, kind: "text", text: v, x: 0.5, y: 0.5, size: 8, color: ed.color, bg: ed.bg }]); setSel(id); }
+    else { const id = uid(); setItems(a => [...a, { id, kind: "text", pill: ed.pill || undefined, text: v, x: 0.5, y: 0.5, size: ed.pill ? 6 : 8, color: ed.color, bg: ed.bg }]); setSel(id); }
     setEd(null);
   };
   const cur = items.find(o => o.id === sel);
-  const resize = (k) => setItems(a => a.map(o => o.id === sel ? { ...o, size: Math.min(45, Math.max(3, o.size * k)) } : o));
-  const pickMusic = (e) => {
+  const resize = (k) => setItems(a => a.map(o => o.id === sel ? { ...o, size: Math.min(45, Math.max(2.5, o.size * k)) } : o));
+  const cycleAnim = () => setItems(a => a.map(o => { if (o.id !== sel) return o; const i = ANIM_ORDER.indexOf(o.anim || null); return { ...o, anim: ANIM_ORDER[(i + 1) % ANIM_ORDER.length] }; }));
+  const removeCur = () => { if (cur?.kind === "music") setMusic(null); setItems(a => a.filter(o => o.id !== cur.id)); setSel(null); };
+
+  // ── musique
+  const stopPreview = () => { try { prevAudio.current?.pause(); } catch {} prevAudio.current = null; setPrevId(null); };
+  const togglePreview = (tr) => {
+    if (prevId === tr.id) { stopPreview(); return; }
+    stopPreview(); const a = new Audio(tr.file); a.loop = true; prevAudio.current = a; a.play().catch(() => {}); setPrevId(tr.id);
+  };
+  const useMusic = (m) => {
+    stopPreview(); setMusic(m);
+    setItems(a => [...a.filter(o => o.id !== "music"), { id: "music", kind: "music", title: m.title, artist: m.artist, c1: m.c1, c2: m.c2, x: 0.5, y: 0.22, size: 4.2 }]);
+    setSheet(null);
+  };
+  const selectTrack = (tr) => useMusic({ track: tr, title: tr.title, artist: tr.artist, url: tr.file, c1: tr.c1, c2: tr.c2 });
+  const importMusic = (e) => {
     const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
     if (!(f.type || "").startsWith("audio")) { alert("Choisis un fichier audio (mp3, m4a…)."); return; }
     if (f.size > 12 * 1024 * 1024) { alert("Fichier trop lourd (12 Mo maximum)."); return; }
-    if (music?.url) URL.revokeObjectURL(music.url);
-    setMusic({ file: f, title: f.name.replace(/\.[^.]+$/, "").slice(0, 40), url: URL.createObjectURL(f) });
+    useMusic({ file: f, title: f.name.replace(/\.[^.]+$/, "").slice(0, 40), artist: "Ma musique", url: URL.createObjectURL(f) });
   };
   useEffect(() => { const a = audioRef.current; if (a && music) a.play().catch(() => {}); }, [music?.url]);
-  const publish = async () => { if (busy) return; setBusy(true); try { await onPublish({ overlays: items, musicFile: music?.file || null, musicTitle: music?.title || null }); } finally { setBusy(false); } };
+  useEffect(() => { if (sheet !== "music") stopPreview(); }, [sheet]);
+
+  const publish = async () => {
+    if (busy) return; setBusy(true);
+    try {
+      let musicFile = music?.file || null;
+      if (music?.track) { const r = await fetch(music.track.file); const b = await r.blob(); musicFile = new File([b], `${music.track.id}.mp3`, { type: "audio/mpeg" }); }
+      const overlays = [...items];
+      if (strokes.length) overlays.push({ id: "draw", kind: "draw", strokes: strokes.map(s => ({ ...s, p: s.p.map(([x, y]) => [Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000]) })) });
+      if (filter.id !== "normal") overlays.push({ id: "filter", kind: "filter", f: filter.id });
+      await onPublish({ overlays, musicFile, musicTitle: music ? `${music.title} · ${music.artist}` : null });
+    } finally { setBusy(false); }
+  };
+
   const tb = { width: 42, height: 42, borderRadius: "50%", border: "none", background: "rgba(38,38,38,0.8)", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, fontWeight: 700 };
-  const itemStyle = (o, active) => ({ position: "absolute", left: `${o.x * 100}%`, top: `${o.y * 100}%`, transform: "translate(-50%,-50%)", fontSize: `${o.size}cqw`, lineHeight: 1.15, color: o.color || "#fff", background: o.bg ? "rgba(0,0,0,0.55)" : "none", padding: o.kind === "text" && o.bg ? "0.2em 0.5em" : 0, borderRadius: "0.35em", fontWeight: o.kind === "text" ? 700 : 400, whiteSpace: "pre-wrap", textAlign: "center", maxWidth: "92cqw", touchAction: "none", cursor: "grab", textShadow: o.kind === "text" && !o.bg ? "0 1px 6px rgba(0,0,0,0.5)" : "none", outline: active ? "2px dashed rgba(255,255,255,0.9)" : "none", outlineOffset: 4, wordBreak: "break-word", userSelect: "none", WebkitUserSelect: "none" });
+  const IcoDraw = () => ICO(<><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19z" /><path d="M14.5 6.5l3 3" /></>);
+  const IcoFx = () => ICO(<><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z" /><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" /></>);
+  const IcoUndo = () => ICO(<><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 010 12h-3" /></>);
+  const list = TRACKS.filter(tr => (mood === "Pour toi" || tr.mood === mood) && (!q.trim() || (tr.title + " " + tr.artist).toLowerCase().includes(q.trim().toLowerCase())));
+  const fmtD = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+  const thumbSrc = isVideo ? poster : url;
+  const sheetWrap = { position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 5, display: "flex", alignItems: "flex-end" };
+  const sheetBox = (h) => ({ width: "100%", height: h, background: "#1c1c1e", borderRadius: "20px 20px 0 0", padding: "8px 14px calc(14px + env(safe-area-inset-bottom, 0px))", boxSizing: "border-box", display: "flex", flexDirection: "column", overflow: "hidden" });
+  const chip = (on) => ({ flexShrink: 0, padding: "7px 14px", borderRadius: 18, border: "none", background: on ? "#fff" : "rgba(255,255,255,0.14)", color: on ? "#000" : "#fff", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" });
 
   return (
     <div style={{ position: "fixed", top: 0, left: 0, width: "100vw", height: "100dvh", background: "#000", zIndex: 2000, display: "flex", flexDirection: "column", overflow: "hidden", touchAction: "none", fontFamily: IG_FONT, color: "#fff" }}>
+      <style>{STORY_CSS}</style>
       {/* barre du haut */}
-      <div style={{ flexShrink: 0, padding: "calc(8px + env(safe-area-inset-top, 0px)) 12px 8px", display: "flex", alignItems: "center", gap: 10 }}>
-        <button onClick={onCancel} style={{ ...tb, background: "transparent" }} aria-label="Retour"><IcoBack /></button>
-        <div style={{ flex: 1 }} />
-        <button onClick={() => setEd({ text: "", color: "#FFFFFF", bg: false })} style={{ ...tb, fontSize: 18 }} aria-label="Texte">Aa</button>
-        <button onClick={() => setEmojiOpen(true)} style={tb} aria-label="Stickers et emojis"><IcoSticker /></button>
-        <button onClick={() => musicInput.current?.click()} style={tb} aria-label="Musique"><IcoMusic /></button>
+      <div style={{ flexShrink: 0, padding: "calc(8px + env(safe-area-inset-top, 0px)) 12px 8px", display: "flex", alignItems: "center", gap: 8 }}>
+        {drawing ? (<>
+          <button onClick={() => setStrokes(a => a.slice(0, -1))} style={{ ...tb, background: "transparent", opacity: strokes.length ? 1 : 0.35 }} aria-label="Annuler le dernier trait"><IcoUndo /></button>
+          <div style={{ flex: 1 }} />
+          <button onClick={() => setDrawing(false)} style={{ ...tb, width: "auto", padding: "0 18px", borderRadius: 21, fontSize: 15 }} aria-label="Terminé">Terminé</button>
+        </>) : (<>
+          <button onClick={onCancel} style={{ ...tb, background: "transparent" }} aria-label="Retour"><IcoBack /></button>
+          <div style={{ flex: 1 }} />
+          <button onClick={() => setFiltersOpen(v => !v)} style={{ ...tb, background: filtersOpen || fi ? "#fff" : tb.background }} aria-label="Filtres"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={filtersOpen || fi ? "#000" : "#fff"} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z" /><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" /></svg></button>
+          <button onClick={() => setDrawing(true)} style={tb} aria-label="Dessiner"><IcoDraw /></button>
+          <button onClick={() => { setStab("emoji"); setSheet("stickers"); }} style={tb} aria-label="Stickers et emojis"><IcoSticker /></button>
+          <button onClick={() => setSheet("music")} style={tb} aria-label="Musique"><IcoMusic /></button>
+          <button onClick={() => setEd({ text: "", color: "#FFFFFF", bg: false })} style={{ ...tb, fontSize: 18 }} aria-label="Texte">Aa</button>
+        </>)}
       </div>
       {/* scène */}
       <div ref={areaRef} style={{ flex: 1, minHeight: 0, position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <div ref={stageRef} onPointerDown={() => setSel(null)} style={{ position: "relative", width: box.w, height: box.h, borderRadius: 18, overflow: "hidden", background: "#111", containerType: "inline-size", flexShrink: 0 }}>
-          {!isVideo && <img src={url} alt="" aria-hidden style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: "blur(28px) brightness(0.7)", transform: "scale(1.2)" }} />}
+        <div ref={stageRef} onPointerDown={stageDown} onPointerMove={stageMove} onPointerUp={stageUp} onPointerCancel={stageUp}
+          style={{ position: "relative", width: box.w, height: box.h, borderRadius: 18, overflow: "hidden", background: "#111", containerType: "inline-size", flexShrink: 0, touchAction: "none" }}>
+          {!isVideo && <img src={url} alt="" aria-hidden draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: "blur(28px) brightness(0.7)", transform: "scale(1.2)", pointerEvents: "none" }} />}
           {isVideo
-            ? <video src={url} autoPlay loop muted playsInline style={{ position: "relative", width: "100%", height: "100%", objectFit: "contain" }} />
-            : <img src={url} alt="" style={{ position: "relative", width: "100%", height: "100%", objectFit: "contain" }} />}
+            ? <video src={url} autoPlay loop muted playsInline onLoadedData={grabPoster} style={{ position: "relative", width: "100%", height: "100%", objectFit: "contain", filter: filter.css, pointerEvents: "none" }} />
+            : <img src={url} alt="" draggable={false} style={{ position: "relative", width: "100%", height: "100%", objectFit: "contain", filter: filter.css, pointerEvents: "none" }} />}
+          <DrawLayer strokes={strokes} extra={live} style={{ pointerEvents: "none" }} />
           {items.map(o => (
             <div key={o.id} onPointerDown={e => down(e, o)} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-              onDoubleClick={() => o.kind === "text" && setEd({ id: o.id, text: o.text, color: o.color, bg: !!o.bg })}
-              style={itemStyle(o, sel === o.id)}>{o.text}</div>
+              onDoubleClick={() => o.kind === "text" && setEd({ id: o.id, text: o.text, color: o.color, bg: !!o.bg, pill: o.pill })}
+              style={{ ...itemBox(o), cursor: "grab", touchAction: "none", pointerEvents: drawing ? "none" : "auto", outline: sel === o.id && !drawing ? "1.5px dashed rgba(255,255,255,0.9)" : "none", outlineOffset: 4, userSelect: "none", WebkitUserSelect: "none" }}><ItemBody o={o} /></div>
           ))}
+          {fname && <div style={{ position: "absolute", left: 0, right: 0, top: "44%", textAlign: "center", fontSize: "9cqw", fontWeight: 300, letterSpacing: 1, textShadow: "0 2px 12px rgba(0,0,0,0.6)", pointerEvents: "none" }}>{fname}</div>}
         </div>
-        {music && (
-          <div style={{ position: "absolute", top: 8, left: "50%", transform: "translateX(-50%)", display: "flex", alignItems: "center", gap: 8, background: "rgba(38,38,38,0.85)", padding: "6px 12px", borderRadius: 20, fontSize: 13, maxWidth: "80%" }}>
-            <span>🎵</span><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{music.title}</span>
-            <button onClick={() => { URL.revokeObjectURL(music.url); setMusic(null); }} style={{ background: "none", border: "none", color: "#fff", fontSize: 16, cursor: "pointer", padding: 0 }} aria-label="Retirer la musique">✕</button>
-          </div>
-        )}
-        {cur && (
+        {cur && !drawing && (
           <div style={{ position: "absolute", bottom: 10, left: 0, right: 0, display: "flex", justifyContent: "center", gap: 10 }}>
             <button onClick={() => resize(0.85)} style={tb} aria-label="Plus petit">A−</button>
             <button onClick={() => resize(1.18)} style={tb} aria-label="Plus grand">A+</button>
-            {cur.kind === "text" && <button onClick={() => setEd({ id: cur.id, text: cur.text, color: cur.color, bg: !!cur.bg })} style={tb} aria-label="Modifier">✏️</button>}
-            <button onClick={() => { setItems(a => a.filter(o => o.id !== cur.id)); setSel(null); }} style={tb} aria-label="Supprimer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF3B30" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6M10 11v6M14 11v6" /></svg></button>
+            {cur.kind === "text" && <button onClick={() => setEd({ id: cur.id, text: cur.text, color: cur.color, bg: !!cur.bg, pill: cur.pill })} style={tb} aria-label="Modifier">✏️</button>}
+            {cur.kind === "emoji" && <button onClick={cycleAnim} style={{ ...tb, background: cur.anim ? "#fff" : tb.background }} aria-label="Animer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={cur.anim ? "#000" : "#fff"} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z" /></svg></button>}
+            <button onClick={removeCur} style={tb} aria-label="Supprimer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF3B30" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6M10 11v6M14 11v6" /></svg></button>
           </div>
         )}
       </div>
       {music && <audio ref={audioRef} src={music.url} loop />}
-      <input ref={musicInput} type="file" accept="audio/*" onChange={pickMusic} style={{ display: "none" }} />
-      {/* barre du bas : « Ta story » + flèche */}
-      <div style={{ flexShrink: 0, padding: "10px 14px calc(12px + env(safe-area-inset-bottom, 0px))", display: "flex", alignItems: "center", gap: 10 }}>
-        <button onClick={publish} disabled={busy} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 10, height: 48, borderRadius: 24, border: "none", background: "rgba(38,38,38,0.9)", color: "#fff", fontSize: 15, fontWeight: 600, cursor: "pointer", opacity: busy ? 0.6 : 1, fontFamily: "inherit" }}>
-          {me && <Avatar user={me} size={28} t={t} />}<span>{busy ? "Publication…" : "Ta story"}</span>
-        </button>
-        <button onClick={publish} disabled={busy} style={{ width: 48, height: 48, borderRadius: "50%", border: "none", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, opacity: busy ? 0.6 : 1 }} aria-label="Publier ma story"><IcoSend /></button>
-      </div>
+      <input ref={musicInput} type="file" accept="audio/*" onChange={importMusic} style={{ display: "none" }} />
+      {/* bas : outils de dessin / filtres / publier */}
+      {drawing ? (
+        <div style={{ flexShrink: 0, padding: "10px 14px calc(14px + env(safe-area-inset-bottom, 0px))", display: "flex", flexDirection: "column", gap: 12, alignItems: "center" }}>
+          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            {[["pen", "Stylo"], ["marker", "Surligneur"], ["neon", "Néon"]].map(([k, n]) => <button key={k} onClick={() => setBrush(b => ({ ...b, k }))} style={chip(brush.k === k)}>{n}</button>)}
+            <div style={{ width: 1, height: 24, background: "rgba(255,255,255,0.25)" }} />
+            {[6, 14, 28].map(w => <button key={w} onClick={() => setBrush(b => ({ ...b, w }))} aria-label={`Épaisseur ${w}`} style={{ width: 34, height: 34, borderRadius: "50%", border: brush.w === w ? "2px solid #fff" : "2px solid transparent", background: "rgba(255,255,255,0.14)", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, cursor: "pointer" }}><span style={{ width: 4 + w / 2.2, height: 4 + w / 2.2, borderRadius: "50%", background: "#fff" }} /></button>)}
+          </div>
+          <div style={{ display: "flex", gap: 12 }}>
+            {STORY_COLORS.map(c => <button key={c} onClick={() => setBrush(b => ({ ...b, c }))} aria-label={c} style={{ width: 30, height: 30, borderRadius: "50%", background: c, border: brush.c === c ? "3px solid #fff" : "2px solid rgba(255,255,255,0.45)", cursor: "pointer", padding: 0, transform: brush.c === c ? "scale(1.15)" : "none" }} />)}
+          </div>
+        </div>
+      ) : (<>
+        {filtersOpen && (
+          <div style={{ flexShrink: 0, display: "flex", gap: 10, overflowX: "auto", padding: "8px 14px 4px", WebkitOverflowScrolling: "touch" }}>
+            {STORY_FILTERS.map((f, n) => (
+              <button key={f.id} onClick={() => pickFilter(n)} style={{ flexShrink: 0, background: "none", border: "none", color: "#fff", padding: 0, cursor: "pointer", fontFamily: "inherit", opacity: fi === n ? 1 : 0.7 }}>
+                <div style={{ width: 58, height: 72, borderRadius: 8, overflow: "hidden", border: fi === n ? "2px solid #fff" : "2px solid transparent", background: "linear-gradient(135deg,#E8008A,#7B2FF7)" }}>
+                  {thumbSrc && <img src={thumbSrc} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: "cover", filter: f.css }} />}
+                </div>
+                <div style={{ fontSize: 11, marginTop: 4, fontWeight: fi === n ? 700 : 500 }}>{f.name}</div>
+              </button>
+            ))}
+          </div>
+        )}
+        <div style={{ flexShrink: 0, padding: "10px 14px calc(12px + env(safe-area-inset-bottom, 0px))", display: "flex", alignItems: "center", gap: 10 }}>
+          <button onClick={publish} disabled={busy} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 10, height: 48, borderRadius: 24, border: "none", background: "rgba(38,38,38,0.9)", color: "#fff", fontSize: 15, fontWeight: 600, cursor: "pointer", opacity: busy ? 0.6 : 1, fontFamily: "inherit" }}>
+            {me && <Avatar user={me} size={28} t={t} />}<span>{busy ? "Publication…" : "Ta story"}</span>
+          </button>
+          <button onClick={publish} disabled={busy} style={{ width: 48, height: 48, borderRadius: "50%", border: "none", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, opacity: busy ? 0.6 : 1 }} aria-label="Publier ma story"><IcoSend /></button>
+        </div>
+      </>)}
       {/* saisie du texte */}
       {ed && (
-        <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.78)", zIndex: 3, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "calc(20px + env(safe-area-inset-top, 0px)) 20px 20px", gap: 18 }}>
+        <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.78)", zIndex: 6, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "calc(20px + env(safe-area-inset-top, 0px)) 20px 20px", gap: 18 }}>
           <textarea autoFocus value={ed.text} onChange={e => setEd({ ...ed, text: e.target.value.slice(0, 200) })} placeholder="Écris ici…" rows={3}
-            style={{ width: "100%", maxWidth: 420, background: ed.bg ? "rgba(255,255,255,0.12)" : "transparent", border: "none", outline: "none", resize: "none", textAlign: "center", color: ed.color, fontSize: 28, fontWeight: 700, fontFamily: "inherit", borderRadius: 12 }} />
-          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", justifyContent: "center" }}>
+            style={{ width: "100%", maxWidth: 420, background: ed.bg ? "rgba(255,255,255,0.12)" : "transparent", border: "none", outline: "none", resize: "none", textAlign: "center", color: ed.pill ? "#fff" : ed.color, fontSize: 28, fontWeight: 700, fontFamily: "inherit", borderRadius: 12 }} />
+          {!ed.pill && <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", justifyContent: "center" }}>
             {STORY_COLORS.map(c => <button key={c} onClick={() => setEd({ ...ed, color: c })} aria-label={c} style={{ width: 30, height: 30, borderRadius: "50%", background: c, border: ed.color === c ? "3px solid #fff" : "2px solid rgba(255,255,255,0.4)", cursor: "pointer", padding: 0 }} />)}
             <button onClick={() => setEd({ ...ed, bg: !ed.bg })} style={{ ...tb, width: "auto", padding: "0 14px", borderRadius: 20, fontSize: 14, background: ed.bg ? "#fff" : "rgba(255,255,255,0.2)", color: ed.bg ? "#000" : "#fff" }}>Fond</button>
-          </div>
+          </div>}
           <div style={{ display: "flex", gap: 12 }}>
             <button onClick={() => setEd(null)} style={{ ...tb, width: "auto", padding: "0 22px", borderRadius: 22, fontSize: 15, background: "rgba(255,255,255,0.2)" }}>Annuler</button>
             <button onClick={saveText} style={{ ...tb, width: "auto", padding: "0 26px", borderRadius: 22, fontSize: 15, background: "#fff", color: "#000" }}>OK</button>
           </div>
         </div>
       )}
-      {/* emojis */}
-      {emojiOpen && (
-        <div onClick={() => setEmojiOpen(false)} style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 3, display: "flex", alignItems: "flex-end" }}>
-          <div onClick={e => e.stopPropagation()} style={{ width: "100%", maxHeight: "55%", overflowY: "auto", background: "#1c1c1e", borderRadius: "20px 20px 0 0", padding: "14px 14px calc(14px + env(safe-area-inset-bottom, 0px))", display: "grid", gridTemplateColumns: "repeat(8, 1fr)", gap: 6, boxSizing: "border-box" }}>
-            {STORY_EMOJIS.map(em => <button key={em} onClick={() => addEmoji(em)} style={{ background: "none", border: "none", fontSize: 28, cursor: "pointer", padding: 4 }}>{em}</button>)}
+      {/* stickers : emojis / animés / infos */}
+      {sheet === "stickers" && (
+        <div onClick={() => setSheet(null)} style={sheetWrap}>
+          <div onClick={e => e.stopPropagation()} style={sheetBox("58%")}>
+            <div style={{ width: 40, height: 4, borderRadius: 2, background: "rgba(255,255,255,0.3)", margin: "0 auto 12px" }} />
+            <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+              {[["emoji", "Emojis"], ["anim", "Animés"], ["info", "Infos"]].map(([k, n]) => <button key={k} onClick={() => setStab(k)} style={chip(stab === k)}>{n}</button>)}
+            </div>
+            <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
+              {stab === "emoji" && <div style={{ display: "grid", gridTemplateColumns: "repeat(8, 1fr)", gap: 6 }}>
+                {STORY_EMOJIS.map(em => <button key={em} onClick={() => addEmoji(em)} style={{ background: "none", border: "none", fontSize: 28, cursor: "pointer", padding: 4 }}>{em}</button>)}
+              </div>}
+              {stab === "anim" && <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
+                {ANIM_EMOJIS.map(([em, an]) => <button key={em} onClick={() => addEmoji(em, an)} style={{ background: "rgba(255,255,255,0.07)", border: "none", borderRadius: 14, height: 72, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 34 }}><span style={{ display: "inline-block", animation: STORY_ANIMS[an] }}>{em}</span></button>)}
+              </div>}
+              {stab === "info" && <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "stretch" }}>
+                {[
+                  ["🕒 " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }), () => addPill("🕒 " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }))],
+                  [new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }).toUpperCase(), () => addPill(new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }).toUpperCase())],
+                  ["📍 Lieu", () => { setSheet(null); setEd({ text: "📍 ", color: "#000", bg: false, pill: true }); }],
+                  ["@ Mention", () => { setSheet(null); setEd({ text: "@", color: "#000", bg: false, pill: true }); }],
+                  ["# Hashtag", () => { setSheet(null); setEd({ text: "#", color: "#000", bg: false, pill: true }); }],
+                  ["🟢 DISPO", () => addPill("🟢 DISPO")],
+                ].map(([label, fn]) => <button key={label} onClick={fn} style={{ background: "#fff", color: "#000", border: "none", borderRadius: 14, padding: "13px 16px", fontSize: 16, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>{label}</button>)}
+              </div>}
+            </div>
+          </div>
+        </div>
+      )}
+      {/* musique (façon Instagram) */}
+      {sheet === "music" && (
+        <div onClick={() => setSheet(null)} style={sheetWrap}>
+          <div onClick={e => e.stopPropagation()} style={sheetBox("78%")}>
+            <div style={{ width: 40, height: 4, borderRadius: 2, background: "rgba(255,255,255,0.3)", margin: "0 auto 10px" }} />
+            <div style={{ textAlign: "center", fontWeight: 700, fontSize: 16, marginBottom: 10 }}>Musique</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(255,255,255,0.12)", borderRadius: 12, padding: "0 12px", height: 40, marginBottom: 10 }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#aaa" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+              <input value={q} onChange={e => setQ(e.target.value)} placeholder="Rechercher de la musique" style={{ flex: 1, background: "none", border: "none", outline: "none", color: "#fff", fontSize: 16, fontFamily: "inherit", minWidth: 0 }} />
+            </div>
+            <div style={{ display: "flex", gap: 8, overflowX: "auto", marginBottom: 8, flexShrink: 0 }}>
+              {MUSIC_MOODS.map(m => <button key={m} onClick={() => setMood(m)} style={chip(mood === m)}>{m}</button>)}
+            </div>
+            <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
+              {list.map(tr => (
+                <div key={tr.id} onClick={() => selectTrack(tr)} style={{ display: "flex", alignItems: "center", gap: 12, padding: "9px 2px", cursor: "pointer" }}>
+                  <div onClick={e => { e.stopPropagation(); togglePreview(tr); }} style={{ width: 52, height: 52, borderRadius: 8, flexShrink: 0, background: `linear-gradient(135deg,${tr.c1},${tr.c2})`, display: "flex", alignItems: "center", justifyContent: "center" }} aria-label="Écouter">
+                    {prevId === tr.id
+                      ? <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+                      : <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg>}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, fontSize: 15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{tr.title}</div>
+                    <div style={{ fontSize: 13, color: "#a8a8a8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{tr.artist} · {fmtD(tr.dur)} · {tr.mood}</div>
+                  </div>
+                  <span style={{ fontSize: 12, fontWeight: 700, padding: "6px 12px", borderRadius: 14, background: "#0095F6", flexShrink: 0 }}>Choisir</span>
+                </div>
+              ))}
+              {!list.length && <div style={{ textAlign: "center", color: "#a8a8a8", padding: 24, fontSize: 14 }}>Aucun résultat</div>}
+              <button onClick={() => musicInput.current?.click()} style={{ width: "100%", marginTop: 8, padding: "13px 0", borderRadius: 12, border: "1px solid rgba(255,255,255,0.25)", background: "none", color: "#fff", fontSize: 15, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Importer depuis mon téléphone</button>
+            </div>
           </div>
         </div>
       )}
@@ -2705,8 +2942,8 @@ function StoryViewer({ groups, startGroup, me, onClose, onDelete, actions, t }) 
       <div style={{position:"relative",width:"100%",maxWidth:480,height:"100%",background:"#000"}}>
         <div style={{position:"absolute",left:"50%",top:"50%",transform:"translate(-50%,-50%)",...STAGE,width:"min(100%, calc(100dvh * 9 / 16))"}}>
           {story.media_type === "video"
-            ? <video ref={vref} key={story.id} src={story.url} autoPlay playsInline muted={!!story.music_url} onEnded={next} onTimeUpdate={e=>{ const v=e.currentTarget; if (v.duration) setProg(v.currentTime / v.duration); }} style={{width:"100%",height:"100%",objectFit:"contain"}} />
-            : <><img src={story.url} alt="" aria-hidden style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover",filter:"blur(28px) brightness(0.7)",transform:"scale(1.2)"}} /><img key={story.id} src={story.url} alt="" style={{position:"relative",width:"100%",height:"100%",objectFit:"contain"}} /></>}
+            ? <video ref={vref} key={story.id} src={story.url} autoPlay playsInline muted={!!story.music_url} onEnded={next} onTimeUpdate={e=>{ const v=e.currentTarget; if (v.duration) setProg(v.currentTime / v.duration); }} style={{width:"100%",height:"100%",objectFit:"contain",filter:filterCssOf(story.overlays)}} />
+            : <><img src={story.url} alt="" aria-hidden style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover",filter:"blur(28px) brightness(0.7)",transform:"scale(1.2)"}} /><img key={story.id} src={story.url} alt="" style={{position:"relative",width:"100%",height:"100%",objectFit:"contain",filter:filterCssOf(story.overlays)}} /></>}
           <StoryOverlays overlays={story.overlays} />
         </div>
         {story.music_url && <audio ref={aref} key={"m"+story.id} src={story.music_url} autoPlay loop />}
