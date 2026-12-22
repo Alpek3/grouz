@@ -46,7 +46,10 @@ workflows:
       - name: Installer le site web
         script: npm install
       - name: Installer Capacitor (sans modifier le site)
-        script: npm install --legacy-peer-deps @capacitor/core@8 @capacitor/cli@8 @capacitor/ios@8 @capacitor/assets @revenuecat/purchases-capacitor @capacitor-firebase/messaging@8 @capgo/capacitor-audio-session@8 @capacitor-community/admob@8 @capacitor-community/media@9 firebase
+        script: npm install --legacy-peer-deps @capacitor/core@8 @capacitor/cli@8 @capacitor/ios@8 @capacitor/assets @revenuecat/purchases-capacitor @capacitor-firebase/messaging@8 @capgo/capacitor-audio-session@8 @capacitor-community/media@9 firebase
+      - name: Installer les pubs (seulement si ADMOB_APP_ID_IOS est réglée)
+        script: |
+          if [ -n "$ADMOB_APP_ID_IOS" ]; then npm install --legacy-peer-deps @capacitor-community/admob@8; fi
       - name: Construire le site web
         script: npm run build
       - name: Créer le projet iPhone
@@ -106,7 +109,10 @@ workflows:
       - name: Installer le site web
         script: npm install
       - name: Installer Capacitor (sans modifier le site)
-        script: npm install --legacy-peer-deps @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/assets @revenuecat/purchases-capacitor @capacitor-firebase/messaging@8 @capgo/capacitor-audio-session@8 @capacitor-community/admob@8 firebase
+        script: npm install --legacy-peer-deps @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/assets @revenuecat/purchases-capacitor @capacitor-firebase/messaging@8 @capgo/capacitor-audio-session@8 firebase
+      - name: Installer les pubs (seulement si ADMOB_APP_ID_ANDROID est réglée)
+        script: |
+          if [ -n "$ADMOB_APP_ID_ANDROID" ]; then npm install --legacy-peer-deps @capacitor-community/admob@8; fi
       - name: Construire le site web
         script: npm run build
       - name: Créer le projet Android
