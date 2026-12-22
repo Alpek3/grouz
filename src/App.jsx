@@ -379,8 +379,14 @@ function DeleteAccountModal({ onConfirm, onClose, t }) {
   );
 }
 
-function ProfileModal({user, currentUser, onClose, onAddFriend, onOpenDM, onReport, onBlock, isFriend, hasPendingReq, userActs=[], onOpenActivity, stories=[], storyActions, t}) {
+function ProfileModal({user, currentUser, onClose, onAddFriend, onOpenDM, onReport, onBlock, isFriend, hasPendingReq, userActs=[], onOpenActivity, stories=[], storyActions, posts=[], t}) {
   const isMe = user.id===currentUser.id;
+  const [ptab, setPtab] = useState("posts");
+  const [pView, setPView] = useState(null);
+  const uPosts = posts.filter(p=>p.user_id===user.id);
+  const uReposts = posts.filter(p=>p.reposts?.some(r=>r.user_id===user.id));
+  const pList = ptab==="reposts" ? uReposts : uPosts;
+  const pViewPost = pView ? posts.find(p=>p.id===pView) : null;
   const [menu, setMenu] = useState(false);
   const [showActs, setShowActs] = useState(false);
   return (
@@ -428,6 +434,24 @@ function ProfileModal({user, currentUser, onClose, onAddFriend, onOpenDM, onRepo
             </div>}
           </div>
         )}
+        {(uPosts.length>0||uReposts.length>0)&&(
+          <div style={{marginBottom:16}}>
+            <div style={{display:"flex",borderBottom:`1px solid ${t.border}`,marginBottom:8}}>
+              {[["posts",`▦ Souvenirs (${uPosts.length})`],["reposts",`🔁 Republiés (${uReposts.length})`]].map(([id,l])=>(
+                <button key={id} onClick={()=>setPtab(id)} style={{flex:1,padding:"8px",background:"none",border:"none",borderBottom:`2px solid ${ptab===id?t.accent:"transparent"}`,color:ptab===id?t.accent:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12,fontWeight:600,cursor:"pointer"}}>{l}</button>
+              ))}
+            </div>
+            {pList.length===0 ? <p style={{textAlign:"center",color:t.text3,fontSize:12,padding:"10px 0"}}>Rien pour l'instant.</p> : (
+              <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:2,maxHeight:260,overflowY:"auto"}}>
+                {pList.map(p=>(
+                  <div key={p.id} onClick={()=>setPView(p.id)} style={{position:"relative",aspectRatio:"1",background:t.bg3,overflow:"hidden",cursor:"pointer"}}>
+                    {p.media_type==="video" ? <video src={p.url+"#t=0.1"} preload="metadata" muted playsInline style={{width:"100%",height:"100%",objectFit:"cover",pointerEvents:"none"}}/> : <img src={p.url} alt="" loading="lazy" decoding="async" style={{width:"100%",height:"100%",objectFit:"cover"}}/>}
+                    {p.media_type==="video"&&<span style={{position:"absolute",right:5,top:5,background:"rgba(0,0,0,0.55)",color:"#fff",borderRadius:6,fontSize:10,padding:"1px 5px"}}>▶</span>}
+                  </div>))}
+              </div>)}
+          </div>
+        )}
+        {pViewPost && <Portal><PostViewer post={pViewPost} me={currentUser} actions={storyActions} onClose={()=>setPView(null)} onOpenProfile={()=>{}} onDelete={()=>{}} t={t} /></Portal>}
         {!isMe&&(
           <div style={{display:"flex",gap:10}}>
             {isFriend ? (
@@ -453,6 +477,8 @@ function MyProfilePage({currentUser, onUpdate, onBack, onGoSettings, startTab, f
   const [viewId, setViewId] = useState(null);
   const viewPost = viewId ? posts.find(p=>p.id===viewId) : null;
   const myPosts = posts.filter(p=>p.user_id===currentUser.id);
+  const myReposts = posts.filter(p=>p.reposts?.some(r=>r.user_id===currentUser.id));
+  const mySaved = posts.filter(p=>p.saves?.some(r=>r.user_id===currentUser.id));
   const shareProfile = () => {
     const text = `Retrouve-moi sur GrouZ : @${currentUser.pseudo}`;
     if (navigator.share) navigator.share({ title:"GrouZ", text, url: api.PUBLIC_URL }).catch(()=>{});
@@ -502,8 +528,8 @@ function MyProfilePage({currentUser, onUpdate, onBack, onGoSettings, startTab, f
               : <p style={{color:t.text3,fontSize:13,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",margin:0}}>Ajoute une bio pour te présenter 👋</p>}
             <SocialLinks user={currentUser} t={t} />
           </div>
-          <div style={{display:"flex",justifyContent:"center",gap:34,marginBottom:18}}>
-            {[[myPosts.length,"Souvenirs","posts"],[currentUser.friends?.length||0,"Amis","friends"]].map(([n,l,tb])=>(
+          <div style={{display:"flex",justifyContent:"center",gap:26,marginBottom:18}}>
+            {[[myPosts.length,"Souvenirs","posts"],[myReposts.length,"Republiés","reposts"],[currentUser.friends?.length||0,"Amis","friends"]].map(([n,l,tb])=>(
               <div key={l} onClick={()=>setTab(tb)} role="button" style={{textAlign:"center",cursor:"pointer",outline:tab===tb?"none":"none",borderBottom:`2px solid ${tab===tb?t.accent:"transparent"}`,paddingBottom:3}}><div style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:20,fontWeight:700,color:t.text}}>{n}</div><div style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,color:t.text3,letterSpacing:"0.06em"}}>{l.toUpperCase()}</div></div>
             ))}
           </div>
@@ -512,21 +538,24 @@ function MyProfilePage({currentUser, onUpdate, onBack, onGoSettings, startTab, f
             <Btn onClick={shareProfile} t={t} style={{flex:1,padding:"11px"}}>Partager le profil</Btn>
           </div>
           <div style={{display:"flex",borderBottom:`1px solid ${t.border}`,marginBottom:16}}>
-            {[["posts","▦ Souvenirs"],["friends",`👥 Amis${currentUser.friendReqs?.length?` (${currentUser.friendReqs.length})`:""}`]].map(([id,l])=>(
+            {[["posts","▦"],["reposts","🔁"],["saved","🔖"],["friends",`👥 Amis${currentUser.friendReqs?.length?` (${currentUser.friendReqs.length})`:""}`]].map(([id,l])=>(
               <button key={id} onClick={()=>setTab(id)} style={{flex:1,padding:"10px",background:"none",border:"none",borderBottom:`2px solid ${tab===id?t.accent:"transparent"}`,color:tab===id?t.accent:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:13,cursor:"pointer"}}>{l}</button>
             ))}
           </div>
-          {tab==="friends" ? friendsView : (
-            myPosts.length===0
-              ? <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:13,padding:"26px 0"}}>Pas encore de souvenir. Partage tes sorties dans l'onglet Souvenirs !</p>
-              : <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:6}}>
-                  {myPosts.map(p=>(
-                    <div key={p.id} onClick={()=>setViewId(p.id)} style={{position:"relative",aspectRatio:"1",background:t.bg3,borderRadius:10,overflow:"hidden",cursor:"pointer"}}>
-                      {p.media_type==="video" ? <video src={p.url+"#t=0.1"} preload="metadata" muted playsInline style={{width:"100%",height:"100%",objectFit:"cover",pointerEvents:"none"}}/> : <img src={p.url} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover"}}/>}
+          {tab==="friends" ? friendsView : (() => {
+            const list = tab==="reposts" ? myReposts : tab==="saved" ? mySaved : myPosts;
+            const empty = tab==="reposts" ? "Tu n'as rien republié. Touche 🔁 sous un souvenir pour le republier sur ton profil." : tab==="saved" ? "Rien d'enregistré. Touche 🔖 sous un souvenir pour le retrouver ici (visible par toi seul)." : "Pas encore de souvenir. Partage tes sorties dans l'onglet Souvenirs !";
+            return list.length===0
+              ? <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:13,padding:"26px 10px"}}>{empty}</p>
+              : <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:2}}>
+                  {list.map(p=>(
+                    <div key={p.id} onClick={()=>setViewId(p.id)} style={{position:"relative",aspectRatio:"1",background:t.bg3,overflow:"hidden",cursor:"pointer"}}>
+                      {p.media_type==="video" ? <video src={p.url+"#t=0.1"} preload="metadata" muted playsInline style={{width:"100%",height:"100%",objectFit:"cover",pointerEvents:"none"}}/> : <img src={p.url} alt="" loading="lazy" decoding="async" style={{width:"100%",height:"100%",objectFit:"cover"}}/>}
                       {p.media_type==="video"&&<span style={{position:"absolute",right:6,top:6,background:"rgba(0,0,0,0.55)",color:"#fff",borderRadius:6,fontSize:11,padding:"1px 6px"}}>▶</span>}
+                      {tab!=="posts" && p.user_id!==currentUser.id && <span style={{position:"absolute",left:5,bottom:5,background:"rgba(0,0,0,0.6)",color:"#fff",borderRadius:6,fontSize:10,padding:"1px 6px"}}>@{p.author?.pseudo}</span>}
                     </div>))}
-                </div>
-          )}
+                </div>;
+          })()}
           {viewPost && <Portal><PostViewer post={viewPost} me={currentUser} actions={actions} onClose={()=>setViewId(null)} onOpenProfile={onOpenProfile} onDelete={onDeletePost} t={t} /></Portal>}
         </div>
       ) : (<>
@@ -631,7 +660,7 @@ function SettingsPage({onOpenPremium, currentUser, darkMode, onToggleDark, onLog
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 22/12-N · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 22/12-O · Fait avec ♥</p>
     </div>
   );
 }
@@ -2495,6 +2524,37 @@ const SendIcon = ({ size=24, color="currentColor" }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
 );
 
+const RepostIcon = ({ size=24, color="currentColor", on=false }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={on?"#2ECC71":color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 013-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 01-3 3H3"/></svg>
+);
+const BookmarkIcon = ({ size=24, color="currentColor", filled=false }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill={filled?color:"none"} stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg>
+);
+const MoreIcon = ({ size=22, color="currentColor" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill={color}><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+);
+
+// Ouvre directement la galerie du téléphone (sans le menu « Photothèque / Prendre une photo / Choisir un fichier »).
+// Renvoie un File, ou null si la galerie directe n'est pas dispo / si la personne annule (dans ce cas sans fallback : cancelled=true).
+let _camPlugin = null;
+async function pickFromGallery() {
+  if (!Capacitor?.isNativePlatform?.()) return { fallback: true };
+  try {
+    const Cam = _camPlugin || (_camPlugin = registerPlugin("Camera"));
+    const { results } = await Cam.chooseFromGallery({ mediaType: 2, allowMultipleSelection: false, includeMetadata: false, correctOrientation: true, quality: 90 });
+    const r = results?.[0]; if (!r) return { cancelled: true };
+    const src = r.webPath || (r.uri ? Capacitor.convertFileSrc(r.uri) : null); if (!src) return { fallback: true };
+    const blob = await (await fetch(src)).blob();
+    const isVid = r.type === 1 || (blob.type || "").startsWith("video");
+    const ext = isVid ? "mp4" : ((blob.type || "image/jpeg").split("/")[1] || "jpg").replace("jpeg","jpg");
+    return { file: new File([blob], `galerie-${Date.now()}.${ext}`, { type: blob.type || (isVid ? "video/mp4" : "image/jpeg") }) };
+  } catch (e) {
+    const msg = String(e?.message || e || "");
+    if (/cancel|annul|dismiss|no image/i.test(msg)) return { cancelled: true };
+    return { fallback: true };
+  }
+}
+
 // Affiche un plein écran directement dans <body> : il passe ainsi au-dessus de la barre du haut et de la barre de navigation
 const Portal = ({ children }) => createPortal(children, document.body);
 
@@ -2792,6 +2852,7 @@ function StoryCamera({ onClose, onFile, onTextStory }) {
     if (!down.current) return; down.current = false; clearTimeout(holdTimer.current);
     if (recRef.current?.state === "recording") stopRec(); else countdown();
   };
+  const openGallery = async () => { const r = await pickFromGallery(); if (r.file) { const m = checkMedia(r.file); if (m) alert(m); else onFile(r.file); } else if (r.fallback) galleryInput.current?.click(); };
   const pickGallery = (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const m = checkMedia(f); if (m) { alert(m); return; } onFile(f); };
 
   const R = 40, C = 2 * Math.PI * R;
@@ -2808,7 +2869,7 @@ function StoryCamera({ onClose, onFile, onTextStory }) {
       {err && (
         <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, padding: 30, textAlign: "center", color: "#fff" }}>
           <div style={{ fontSize: 16, lineHeight: 1.45, maxWidth: 300 }}>{err === "NotAllowedError" || err === "denied" ? "L'accès à la caméra est refusé. Autorise-la dans Réglages › GrouZ, ou choisis une photo dans ta galerie." : "Caméra indisponible. Choisis une photo ou une vidéo dans ta galerie."}</div>
-          <button onClick={() => galleryInput.current?.click()} style={{ padding: "12px 22px", borderRadius: 24, border: "none", background: "#fff", color: "#000", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>Ouvrir la galerie</button>
+          <button onClick={openGallery} style={{ padding: "12px 22px", borderRadius: 24, border: "none", background: "#fff", color: "#000", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>Ouvrir la galerie</button>
         </div>
       )}
       {count !== null && <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: 140, fontWeight: 300, textShadow: "0 2px 20px rgba(0,0,0,0.5)", pointerEvents: "none" }}>{count}</div>}
@@ -2828,7 +2889,7 @@ function StoryCamera({ onClose, onFile, onTextStory }) {
       {/* bas */}
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "30px 24px calc(14px + env(safe-area-inset-bottom, 0px))", background: "linear-gradient(transparent,rgba(0,0,0,0.45))" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", maxWidth: 420, margin: "0 auto" }}>
-          <button onClick={() => galleryInput.current?.click()} style={{ width: 46, height: 46, borderRadius: 10, border: "2px solid #fff", background: "rgba(255,255,255,0.15)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 0, opacity: recording ? 0 : 1, overflow: "hidden", backgroundImage: thumb ? `url(${thumb})` : "none", backgroundSize: "cover", backgroundPosition: "center" }} aria-label="Galerie">{!thumb && <IcoGallery />}</button>
+          <button onClick={openGallery} style={{ width: 46, height: 46, borderRadius: 10, border: "2px solid #fff", background: "rgba(255,255,255,0.15)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 0, opacity: recording ? 0 : 1, overflow: "hidden", backgroundImage: thumb ? `url(${thumb})` : "none", backgroundSize: "cover", backgroundPosition: "center" }} aria-label="Galerie">{!thumb && <IcoGallery />}</button>
           <div onPointerDown={pDown} onPointerUp={pUp} onPointerCancel={pUp} onContextMenu={e => e.preventDefault()}
             style={{ position: "relative", width: 92, height: 92, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", touchAction: "none", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }} aria-label="Photo ou vidéo">
             <svg width="92" height="92" viewBox="0 0 92 92" style={{ position: "absolute", transform: recording ? "scale(1.12)" : "none", transition: "transform .15s" }}>
@@ -3396,7 +3457,7 @@ function PostComposer({ me, activities, onClose, onSubmit, t }) {
             <button onClick={()=>setFile(null)} style={{position:"absolute",top:8,right:8,background:"rgba(0,0,0,0.6)",color:"#fff",border:"none",borderRadius:"50%",width:28,height:28,cursor:"pointer"}}>✕</button>
           </div>
         ) : (
-          <button onClick={()=>fileRef.current?.click()} style={{width:"100%",padding:"28px 10px",borderRadius:12,border:`1px dashed ${t.accent}`,background:"transparent",color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:13,cursor:"pointer",marginBottom:14}}>📷 Choisir une photo ou une vidéo</button>
+          <button onClick={async()=>{ const r = await pickFromGallery(); if (r.file) { const err = checkMedia(r.file); if (err) alert(err); else setFile(r.file); } else if (r.fallback) fileRef.current?.click(); }} style={{width:"100%",padding:"28px 10px",borderRadius:12,border:`1px dashed ${t.accent}`,background:"transparent",color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:13,cursor:"pointer",marginBottom:14}}>📷 Choisir une photo ou une vidéo</button>
         )}
         <label style={lbl}>Sortie concernée (facultatif)</label>
         <select value={actId} onChange={e=>pickAct(e.target.value)} style={{width:"100%",margin:"6px 0 14px",padding:"10px 12px",borderRadius:10,background:t.input,border:`1px solid ${t.border}`,color:t.text,fontSize:14,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif"}}>
@@ -3496,7 +3557,10 @@ function PostViewer({ post, me, onClose, onOpenProfile, onDelete, actions, t }) 
           <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:6}}>
             <button style={ab} onClick={()=>actions.like(post)} aria-label="J'aime"><HeartIcon filled={liked} color={t.text}/> {post.likes?.length||0}</button>
             <button style={ab} onClick={()=>setShowC(v=>!v)} aria-label="Commentaires"><CommentIcon color={t.text}/> {post.comments?.length||0}</button>
+            <button style={ab} onClick={()=>actions.repost(post)} aria-label="Republier"><RepostIcon color={t.text} on={!!post.reposts?.some(l=>l.user_id===me.id)}/> {post.reposts?.length||0}</button>
             <button style={ab} onClick={()=>actions.share(post)} aria-label="Partager"><SendIcon color={t.text}/></button>
+            <div style={{flex:1}}/>
+            <button style={ab} onClick={()=>actions.save(post)} aria-label="Enregistrer"><BookmarkIcon color={t.text} filled={!!post.saves?.some(l=>l.user_id===me.id)}/></button>
           </div>
           <div style={{fontSize:11,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",color:t.accent,letterSpacing:"0.08em"}}>{CAT_ICONS[post.category]} {post.category?.toUpperCase()}{post.activity?.title ? ` · ${post.activity.title}` : ""}</div>
           {post.caption && <p style={{margin:"8px 0 0",color:t.text,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:14,lineHeight:1.5}}>{post.caption}</p>}
@@ -3525,11 +3589,15 @@ function PostViewer({ post, me, onClose, onOpenProfile, onDelete, actions, t }) 
 }
 
 // ── Souvenirs : défilement plein écran façon TikTok ──
-function FeedItem({ p, me, actions, onOpenComments, onOpenProfile, t }) {
+const FeedItem = React.memo(function FeedItem({ p, me, actions, onOpenComments, onOpenProfile, t }) {
   const ref = useRef(null), vref = useRef(null);
   const [muted, setMuted] = useState(true);
-  const liked = !!p.likes?.some(l => l.user_id === me.id);
   const [burst, setBurst] = useState(false);
+  const [more, setMore] = useState(false);
+  const [full, setFull] = useState(false);
+  const liked = !!p.likes?.some(l => l.user_id === me.id);
+  const reposted = !!p.reposts?.some(l => l.user_id === me.id);
+  const saved = !!p.saves?.some(l => l.user_id === me.id);
   useEffect(() => {
     const el = ref.current; if (!el || !("IntersectionObserver" in window)) return;
     const io = new IntersectionObserver(([e]) => {
@@ -3540,34 +3608,54 @@ function FeedItem({ p, me, actions, onOpenComments, onOpenProfile, t }) {
   }, []);
   const lastTap = useRef(0);
   const tap = () => { const n = Date.now(); if (n - lastTap.current < 320) { if (!liked) actions.like(p); setBurst(true); setTimeout(() => setBurst(false), 700); lastTap.current = 0; } else lastTap.current = n; };
-  const btn = { background: "rgba(0,0,0,0.35)", border: "none", borderRadius: "50%", width: 46, height: 46, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#fff", padding: 0 };
-  const cnt = { color: "#fff", fontSize: 12, fontFamily: "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif", textAlign: "center", marginTop: 2, textShadow: "0 1px 3px rgba(0,0,0,0.6)" };
+  const F = "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  const ib = { background: "none", border: "none", padding: 6, cursor: "pointer", display: "flex", alignItems: "center", color: t.text };
+  const nL = p.likes?.length || 0, nC = p.comments?.length || 0, nR = p.reposts?.length || 0;
+  const cap = p.caption || "";
+  const long = cap.length > 90 && !full;
   return (
-    <div ref={ref} style={{ position: "relative", height: "calc(100dvh - 190px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))", minHeight: 360, marginBottom: 12, borderRadius: 18, overflow: "hidden", background: "#000", scrollSnapAlign: "start", scrollMarginTop: 8 }}>
-      <div onClick={tap} style={{ position: "absolute", inset: 0 }}>
-        {p.media_type === "video"
-          ? <video ref={vref} src={p.url} loop muted={muted} playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "contain", background: "#000" }} />
-          : <img src={p.url} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "contain", background: "#000", display: "block" }} />}
-        {burst && <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", animation: "slideUp .4s ease" }}><HeartIcon size={96} filled color="#fff" /></div>}
-      </div>
-      <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "40px 70px 14px 14px", background: "linear-gradient(transparent, rgba(0,0,0,0.75))", pointerEvents: "none" }}>
-        <div onClick={() => onOpenProfile(p.author)} style={{ display: "flex", alignItems: "center", gap: 8, pointerEvents: "auto", cursor: "pointer", width: "fit-content" }}>
-          <Avatar user={p.author} size={30} t={t} />
-          <span style={{ color: "#fff", fontFamily: "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif", fontWeight: 700, fontSize: 14 }}>{p.author?.pseudo}</span>
-          <span style={{ color: "rgba(255,255,255,0.7)", fontFamily: "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif", fontSize: 11 }}>{agoLabel(p.created_at)}</span>
+    <article ref={ref} style={{ marginBottom: 18, borderBottom: `1px solid ${t.border}`, paddingBottom: 6, contentVisibility: "auto", containIntrinsicSize: "520px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 2px" }}>
+        <div onClick={() => onOpenProfile(p.author)} style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", flex: 1, minWidth: 0 }}>
+          <Avatar user={p.author} size={34} t={t} />
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontFamily: F, fontWeight: 700, fontSize: 14, color: t.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.author?.pseudo}</div>
+            {p.activity?.title && <div style={{ fontFamily: F, fontSize: 11, color: t.text3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{CAT_ICONS[p.category]} {p.activity.title}</div>}
+          </div>
         </div>
-        <div style={{ marginTop: 6, color: "#fff", fontFamily: "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif", fontSize: 11, letterSpacing: "0.06em", opacity: 0.85 }}>{CAT_ICONS[p.category]} {p.category?.toUpperCase()}{p.activity?.title ? ` · ${p.activity.title}` : ""}</div>
-        {p.caption && <p style={{ margin: "6px 0 0", color: "#fff", fontFamily: "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif", fontSize: 14, lineHeight: 1.4, textShadow: "0 1px 3px rgba(0,0,0,0.6)" }}>{p.caption}</p>}
+        <button style={ib} onClick={() => setMore(v => !v)} aria-label="Plus"><MoreIcon color={t.text} /></button>
       </div>
-      <div style={{ position: "absolute", right: 10, bottom: 18, display: "flex", flexDirection: "column", gap: 14, alignItems: "center" }}>
-        <div><button style={btn} onClick={() => actions.like(p)} aria-label="J'aime"><HeartIcon size={26} filled={liked} color={liked ? "#FF3B5C" : "#fff"} /></button><div style={cnt}>{p.likes?.length || 0}</div></div>
-        <div><button style={btn} onClick={() => onOpenComments(p)} aria-label="Commentaires"><CommentIcon size={26} color="#fff" /></button><div style={cnt}>{p.comments?.length || 0}</div></div>
-        <button style={btn} onClick={() => actions.share(p)} aria-label="Partager"><SendIcon size={24} color="#fff" /></button>
-        {p.media_type === "video" && <button style={btn} onClick={() => setMuted(m => !m)} aria-label="Son">{muted ? "🔇" : "🔊"}</button>}
+      {more && (
+        <div style={{ margin: "0 2px 8px", background: t.bg3, border: `1px solid ${t.border}`, borderRadius: 12, overflow: "hidden" }}>
+          {[[saved ? "Retirer des enregistrés" : "Enregistrer", () => actions.save(p)], [reposted ? "Annuler la republication" : "Republier sur mon profil", () => actions.repost(p)], ["Envoyer à un ami", () => actions.share(p)], ["Voir le profil", () => onOpenProfile(p.author)]].map(([l, fn]) => (
+            <button key={l} onClick={() => { setMore(false); fn(); }} style={{ display: "block", width: "100%", textAlign: "left", padding: "12px 14px", background: "none", border: "none", borderBottom: `1px solid ${t.border}`, color: t.text, fontFamily: F, fontSize: 14, cursor: "pointer" }}>{l}</button>
+          ))}
+        </div>
+      )}
+      <div onClick={tap} style={{ position: "relative", background: "#000", borderRadius: 4, overflow: "hidden", aspectRatio: "4 / 5", maxHeight: "72vh", width: "100%" }}>
+        {p.media_type === "video"
+          ? <video ref={vref} src={p.url} loop muted={muted} playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "cover", background: "#000" }} />
+          : <img src={p.url} alt="" loading="lazy" decoding="async" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />}
+        {burst && <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", animation: "slideUp .4s ease" }}><HeartIcon size={96} filled color="#fff" /></div>}
+        {p.media_type === "video" && <button onClick={e => { e.stopPropagation(); setMuted(m => !m); }} aria-label="Son" style={{ position: "absolute", right: 10, bottom: 10, width: 30, height: 30, borderRadius: "50%", border: "none", background: "rgba(0,0,0,0.6)", color: "#fff", fontSize: 14, cursor: "pointer" }}>{muted ? "🔇" : "🔊"}</button>}
       </div>
-    </div>
+      <div style={{ display: "flex", alignItems: "center", padding: "6px 0 0" }}>
+        <button style={ib} onClick={() => actions.like(p)} aria-label="J'aime"><HeartIcon size={26} filled={liked} color={t.text} /></button>
+        <button style={ib} onClick={() => onOpenComments(p)} aria-label="Commentaires"><CommentIcon size={25} color={t.text} /></button>
+        <button style={ib} onClick={() => actions.repost(p)} aria-label="Republier"><RepostIcon size={25} color={t.text} on={reposted} /></button>
+        <button style={ib} onClick={() => actions.share(p)} aria-label="Envoyer"><SendIcon size={24} color={t.text} /></button>
+        <div style={{ flex: 1 }} />
+        <button style={ib} onClick={() => actions.save(p)} aria-label="Enregistrer"><BookmarkIcon size={25} color={t.text} filled={saved} /></button>
+      </div>
+      <div style={{ fontFamily: F, fontSize: 14, color: t.text, padding: "0 2px" }}>
+        {(nL > 0 || nR > 0) && <div style={{ fontWeight: 700, marginBottom: 3 }}>{nL > 0 && `${nL} J'aime`}{nL > 0 && nR > 0 && " · "}{nR > 0 && `${nR} republication${nR > 1 ? "s" : ""}`}</div>}
+        {cap && <div style={{ lineHeight: 1.4 }}><b>{p.author?.pseudo}</b> {long ? cap.slice(0, 90) + "… " : cap + " "}{long && <button onClick={() => setFull(true)} style={{ background: "none", border: "none", padding: 0, color: t.text3, fontFamily: F, fontSize: 14, cursor: "pointer" }}>plus</button>}</div>}
+        {nC > 0 && <button onClick={() => onOpenComments(p)} style={{ background: "none", border: "none", padding: "4px 0 0", color: t.text3, fontFamily: F, fontSize: 14, cursor: "pointer", display: "block" }}>Voir {nC > 1 ? `les ${nC} commentaires` : "le commentaire"}</button>}
+        <div style={{ fontSize: 11, color: t.text3, marginTop: 4, textTransform: "uppercase", letterSpacing: "0.03em" }}>{agoLabel(p.created_at)} · {CAT_ICONS[p.category]} {p.category}</div>
+      </div>
+    </article>
   );
-}
+}, (a, b) => a.p === b.p && a.me.id === b.me.id && a.t === b.t);
 
 function GalleryPage({ me, posts, stories, activities, friendIds, friendUsers, actions, focusPostId, onFocusDone, onOpenProfile, onAddPost, onDeletePost, onAddStory, onDeleteStory, t }) {
   const [scope, setScope] = useState("all");   // "friends" | "all"
@@ -3576,6 +3664,8 @@ function GalleryPage({ me, posts, stories, activities, friendIds, friendUsers, a
   const setSort = (v) => { setSortState(v); try { localStorage.setItem("grouz_souvenirs_sort", v); } catch {} };
   const [composer, setComposer] = useState(false);
   const [viewId, setViewId] = useState(null);
+  const [lim, setLim] = useState(8);   // le fil s'affiche par petits paquets : l'écran reste fluide
+  const moreRef = useRef(null);
   const [storyView, setStoryView] = useState(null);
   const [storyDraft, setStoryDraft] = useState(null);
   const [storyCam, setStoryCam] = useState(false);
@@ -3584,12 +3674,10 @@ function GalleryPage({ me, posts, stories, activities, friendIds, friendUsers, a
   useEffect(()=>{ if (focusPostId && posts.some(p=>p.id===focusPostId)) { setViewId(focusPostId); onFocusDone?.(); } },[focusPostId, posts]);
   const rootRef = useRef(null);
   useEffect(()=>{
-    let n = rootRef.current?.parentElement;
-    while (n && !/(auto|scroll)/.test(getComputedStyle(n).overflowY)) n = n.parentElement;
-    if (!n) return;
-    const prev = n.style.scrollSnapType; n.style.scrollSnapType = "y proximity";
-    return ()=>{ n.style.scrollSnapType = prev; };
-  },[]);
+    const el = moreRef.current; if (!el || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver(([e])=>{ if (e.isIntersecting) setLim(n=>n+8); }, { rootMargin: "600px" });
+    io.observe(el); return ()=>io.disconnect();
+  });
   const viewPost = viewId ? posts.find(p=>p.id===viewId) : null;
   const scoped = scope==="friends" ? posts.filter(p=>p.user_id===me.id || friendIds.includes(p.user_id)) : posts;
   const counts = {}; scoped.forEach(p=>{ counts[p.category] = (counts[p.category]||0) + 1; });
@@ -3613,7 +3701,7 @@ function GalleryPage({ me, posts, stories, activities, friendIds, friendUsers, a
       <StoriesBar me={me} stories={stories} onOpenCamera={()=>setStoryCam(true)} onOpen={(i,groups)=>setStoryView({ i, groups })} t={t} />
       <div style={{display:"flex",borderBottom:`1px solid ${t.border}`,margin:"4px 0 12px"}}>
         {[["all","🌍 Tout le monde"],["friends","👥 Mes amis"]].map(([id,l])=>(
-          <button key={id} onClick={()=>setScope(id)} style={{flex:1,padding:"10px",background:"none",border:"none",borderBottom:`2px solid ${scope===id?t.accent:"transparent"}`,color:scope===id?t.accent:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:13,cursor:"pointer"}}>{l}</button>
+          <button key={id} onClick={()=>{ setScope(id); setLim(8); }} style={{flex:1,padding:"10px",background:"none",border:"none",borderBottom:`2px solid ${scope===id?t.accent:"transparent"}`,color:scope===id?t.accent:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:13,cursor:"pointer"}}>{l}</button>
         ))}
       </div>
       <div style={{display:"inline-flex",background:t.input,borderRadius:20,padding:3,margin:"0 0 10px"}}>
@@ -3630,12 +3718,18 @@ function GalleryPage({ me, posts, stories, activities, friendIds, friendUsers, a
       </div>
       {scoped.length === 0 && <div style={{textAlign:"center",padding:"48px 10px",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:13}}>{scope==="friends" ? "Tes amis n'ont encore rien partagé." : "Aucun souvenir pour l'instant. Partage les photos et vidéos de tes sorties !"}</div>}
       {scoped.length > 0 && cat !== "Tous" && !counts[cat] && <div style={{textAlign:"center",padding:"36px 10px",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:13}}>Rien dans cette catégorie pour l'instant.</div>}
-      {[...scoped].filter(p=>cat==="Tous"||p.category===cat).sort((a,b)=>{
-        if (sort === "popular") { const sa=(a.likes?.length||0)*2+(a.comments?.length||0), sb=(b.likes?.length||0)*2+(b.comments?.length||0); if (sb!==sa) return sb-sa; }
-        return (b.created_at||"").localeCompare(a.created_at||"");
-      }).map(p=>(
-        <FeedItem key={p.id} p={p} me={me} actions={actions} onOpenComments={q=>setViewId(q.id)} onOpenProfile={onOpenProfile} t={t} />
-      ))}
+      {(() => {
+        const list = [...scoped].filter(p=>cat==="Tous"||p.category===cat).sort((a,b)=>{
+          if (sort === "popular") { const sa=(a.likes?.length||0)*2+(a.comments?.length||0), sb=(b.likes?.length||0)*2+(b.comments?.length||0); if (sb!==sa) return sb-sa; }
+          return (b.created_at||"").localeCompare(a.created_at||"");
+        });
+        return (<>
+          {list.slice(0, lim).map(p=>(
+            <FeedItem key={p.id} p={p} me={me} actions={actions} onOpenComments={q=>setViewId(q.id)} onOpenProfile={onOpenProfile} t={t} />
+          ))}
+          {list.length > lim && <div ref={moreRef} style={{height:40}} />}
+        </>);
+      })()}
       {composer && <Portal><PostComposer me={me} activities={activities} onClose={()=>setComposer(false)} onSubmit={onAddPost} t={t} /></Portal>}
       {viewPost && <Portal><PostViewer post={viewPost} me={me} actions={actions} onClose={()=>setViewId(null)} onOpenProfile={onOpenProfile} onDelete={onDeletePost} t={t} /></Portal>}
       {storyCam && <Portal><StoryCamera onClose={()=>setStoryCam(false)} onFile={f=>{ setStoryCam(false); setStoryText(false); setStoryDraft(f); }} onTextStory={async()=>{ const f = await makeBgFile(0); setStoryCam(false); setStoryText(true); setStoryDraft(f); }} /></Portal>}
@@ -4354,6 +4448,16 @@ export default function App() {
       const liked = p.likes?.some(l=>l.user_id===me0.id);
       setPosts(ps=>ps.map(x=>x.id!==p.id?x:{...x, likes: liked ? x.likes.filter(l=>l.user_id!==me0.id) : [...(x.likes||[]), {user_id:me0.id}]}));
       try { await (liked ? api.unlikePost(p.id, me0.id) : api.likePost(p.id, me0.id)); } catch(e) { fail(e); refreshPosts(); }
+    },
+    repost: async (p) => {
+      const on = p.reposts?.some(l=>l.user_id===me0.id);
+      setPosts(ps=>ps.map(x=>x.id!==p.id?x:{...x, reposts: on ? (x.reposts||[]).filter(l=>l.user_id!==me0.id) : [...(x.reposts||[]), {user_id:me0.id}]}));
+      try { await (on ? api.unrepostPost(p.id, me0.id) : api.repostPost(p.id, me0.id)); } catch(e) { fail(e); refreshPosts(); }
+    },
+    save: async (p) => {
+      const on = p.saves?.some(l=>l.user_id===me0.id);
+      setPosts(ps=>ps.map(x=>x.id!==p.id?x:{...x, saves: on ? (x.saves||[]).filter(l=>l.user_id!==me0.id) : [...(x.saves||[]), {user_id:me0.id}]}));
+      try { await (on ? api.unsavePost(p.id, me0.id) : api.savePost(p.id, me0.id)); } catch(e) { fail(e); refreshPosts(); }
     },
     loadComments: (id) => api.listComments(id),
     addComment: async (p, text, parentId) => { try { await api.addComment(p.id, me0.id, text, parentId); refreshPosts(); } catch(e) { fail(e); } },
@@ -5101,7 +5205,7 @@ export default function App() {
         {profileUser&&(
           <ProfileModal
             user={profileUser}
-            stories={stories.filter(x=>x.user_id===profileUser.id)} storyActions={postActions}
+            stories={stories.filter(x=>x.user_id===profileUser.id)} storyActions={postActions} posts={posts.filter(p=>!blockedIds.includes(p.user_id))}
             currentUser={currentUser}
             onClose={()=>setProfileUser(null)}
             onAddFriend={()=>{ sendFriendReq(profileUser.id); setProfileUser(null); }}

@@ -246,10 +246,18 @@ const fileExt = (file, kind) => (file.name?.split(".").pop() || (kind === "video
 const kindOf = (file) => (file.type || "").startsWith("video") ? "video" : "image";
 const pubUrl = (bucket, path) => supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
 
-export const listPosts = () =>
-  supabase.from("posts").select("*, author:profiles!user_id(*), activity:activities!activity_id(id,title), likes:post_likes(user_id), comments:post_comments(id)")
-    .order("created_at", { ascending: false }).limit(300)
-    .then(ok).then(rows => rows.map(p => ({ ...p, url: pubUrl("posts", p.media_path) })));
+const POST_SEL = "*, author:profiles!user_id(*), activity:activities!activity_id(id,title), likes:post_likes(user_id), comments:post_comments(id)";
+export const listPosts = async () => {
+  const q = (sel) => supabase.from("posts").select(sel).order("created_at", { ascending: false }).limit(300);
+  let res = await q(POST_SEL + ", reposts:post_reposts(user_id), saves:post_saves(user_id)");
+  if (res.error) res = await q(POST_SEL);   // tant que la migration « republier / enregistrer » n'est pas passée
+  const rows = ok(res);
+  return rows.map(p => ({ ...p, reposts: p.reposts || [], saves: p.saves || [], url: pubUrl("posts", p.media_path) }));
+};
+export const repostPost = (postId, userId) => supabase.from("post_reposts").insert({ post_id: postId, user_id: userId }).then(ok);
+export const unrepostPost = (postId, userId) => supabase.from("post_reposts").delete().eq("post_id", postId).eq("user_id", userId).then(ok);
+export const savePost = (postId, userId) => supabase.from("post_saves").insert({ post_id: postId, user_id: userId }).then(ok);
+export const unsavePost = (postId, userId) => supabase.from("post_saves").delete().eq("post_id", postId).eq("user_id", userId).then(ok);
 
 export async function createPost(userId, { file, category, caption, activityId }) {
   const media_type = kindOf(file);
