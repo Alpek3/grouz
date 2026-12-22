@@ -288,7 +288,7 @@ export async function createStory(userId, file, opts = {}) {
       await supabase.storage.from("stories").remove(old.flatMap(o => [o.media_path, o.music_path].filter(Boolean)));
     }
   } catch {}
-  return supabase.from("stories").insert({ user_id: userId, media_path, media_type, overlays: opts.overlays?.length ? opts.overlays : null, music_path, music_title: opts.musicTitle || null }).then(ok);
+  return supabase.from("stories").insert({ user_id: userId, media_path, media_type, overlays: opts.overlays?.length ? opts.overlays : null, music_path, music_title: opts.musicTitle || null, audience: opts.audience === "close" ? "close" : "all" }).then(ok);
 }
 
 export async function deleteStory(story) {
@@ -413,3 +413,14 @@ export const getPoll = async (id) => {
 };
 export const votePoll = (pollId, userId, idx) => supabase.from("poll_votes").upsert({ poll_id: pollId, user_id: userId, option_idx: idx }, { onConflict: "poll_id,user_id" }).then(ok);
 export const unvotePoll = (pollId, userId) => supabase.from("poll_votes").delete().eq("poll_id", pollId).eq("user_id", userId).then(ok);
+
+// ── Amis proches + sondages de stories ──
+export const listCloseFriends = (ownerId) =>
+  supabase.from("close_friends").select("friend_id").eq("owner_id", ownerId).then(ok).then(r => r.map(x => x.friend_id));
+export const setCloseFriend = (ownerId, friendId, on) => on
+  ? supabase.from("close_friends").upsert({ owner_id: ownerId, friend_id: friendId }, { onConflict: "owner_id,friend_id", ignoreDuplicates: true }).then(ok)
+  : supabase.from("close_friends").delete().eq("owner_id", ownerId).eq("friend_id", friendId).then(ok);
+export const listStoryVotes = (storyId) =>
+  supabase.from("story_votes").select("sticker_id, user_id, choice").eq("story_id", storyId).then(ok);
+export const voteStory = (storyId, stickerId, userId, choice) =>
+  supabase.from("story_votes").upsert({ story_id: storyId, sticker_id: stickerId, user_id: userId, choice }, { onConflict: "story_id,sticker_id,user_id", ignoreDuplicates: true }).then(ok);

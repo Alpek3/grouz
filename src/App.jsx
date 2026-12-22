@@ -604,7 +604,7 @@ function SettingsPage({onOpenPremium, currentUser, darkMode, onToggleDark, onLog
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 22/12-F · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 22/12-G · Fait avec ♥</p>
     </div>
   );
 }
@@ -2417,7 +2417,18 @@ const Portal = ({ children }) => createPortal(children, document.body);
 
 // ── ÉDITEUR DE STORY (texte, emojis, musique) ──────────────────
 const STAGE = { position:"relative", width:"min(100%, calc(100dvh * 9 / 16))", aspectRatio:"9 / 16", containerType:"inline-size", background:"#000", overflow:"hidden" };
-const STORY_COLORS = ["#FFFFFF","#000000","#FFD60A","#FF375F","#30D158","#0A84FF","#BF5AF2"];
+const STORY_COLORS = ["#FFFFFF","#000000","#FFD60A","#FF9F0A","#FF375F","#E8008A","#30D158","#0A84FF","#64D2FF","#BF5AF2"];
+const STORY_FONTS = [
+  { id: "sans", name: "Classique", css: "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif", w: 700 },
+  { id: "serif", name: "Élégant", css: "Georgia,'Times New Roman',serif", w: 700 },
+  { id: "mono", name: "Machine", css: "'Courier New',Courier,monospace", w: 700 },
+  { id: "hand", name: "Manuscrit", css: "'Marker Felt','Comic Sans MS','Segoe Print',cursive", w: 700 },
+  { id: "script", name: "Cursive", css: "'Snell Roundhand','Brush Script MT','Segoe Script',cursive", w: 400 },
+  { id: "impact", name: "Affiche", css: "Impact,'Arial Narrow Bold','Arial Black',sans-serif", w: 400 },
+  { id: "round", name: "Rond", css: "'Arial Rounded MT Bold','Avenir Next',Avenir,Verdana,sans-serif", w: 700 },
+];
+const fontOf = (id) => STORY_FONTS.find(f => f.id === id) || STORY_FONTS[0];
+const cleanUrl = (u) => { try { let v = (u || "").trim(); if (!v) return null; if (!/^[a-z][a-z0-9+.-]*:/i.test(v)) v = "https://" + v; const x = new URL(v); return /^https?:$/.test(x.protocol) ? x.toString() : null; } catch { return null; } };
 const STORY_EMOJIS = "😀 😂 🥹 😍 🥰 😎 🤩 😭 😅 🙃 😉 😮 🤯 🥳 😴 🤔 🙌 👏 🙏 💪 👍 👎 👀 ✌️ 🤞 🫶 ❤️ 🧡 💛 💚 💙 💜 🖤 💔 🔥 ✨ 🎉 🎊 🎈 🎵 🎶 🍕 🍔 🍟 🍻 🥂 🍷 ☕ 🍰 🍦 ⚽ 🏀 🎮 🎲 🎬 🎤 🌙 ⭐ ☀️ 🌈 🌊 🌴 🏖️ ⛰️ 🚗 ✈️ 📍 💃 🕺 🎂 💯 ✅ ❗".split(" ");
 
 const STORY_FILTERS = [
@@ -2451,16 +2462,69 @@ const STORY_CSS = `@keyframes gzPulse{0%,100%{transform:scale(1)}50%{transform:s
 @keyframes gzFloat{0%,100%{transform:translateY(5%) rotate(-4deg)}50%{transform:translateY(-8%) rotate(4deg)}}
 @keyframes gzWave{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(24deg)}}
 @keyframes gzPop{0%,100%{transform:scale(0.82) rotate(-8deg)}50%{transform:scale(1.2) rotate(8deg)}}
-@keyframes gzEq{0%,100%{transform:scaleY(0.3)}50%{transform:scaleY(1)}}`;
+@keyframes gzEq{0%,100%{transform:scaleY(0.3)}50%{transform:scaleY(1)}}
+@keyframes gzRise{0%{transform:translate(-50%,0) scale(.6);opacity:0}20%{opacity:1}100%{transform:translate(-50%,-280px) scale(1.7);opacity:0}}`;
 
 const itemBox = (o) => ({
   position: "absolute", left: `${o.x * 100}%`, top: `${o.y * 100}%`, transform: "translate(-50%,-50%)", fontSize: `${o.size}cqw`, lineHeight: 1.15,
   whiteSpace: o.kind === "music" ? "nowrap" : "pre-wrap", textAlign: "center", maxWidth: "92cqw", wordBreak: "break-word",
-  ...(o.kind === "music" ? {} : o.pill
+  ...(["music", "poll", "question", "link"].includes(o.kind) ? {} : o.pill
     ? { background: "#fff", color: "#000", padding: "0.25em 0.65em", borderRadius: "0.6em", fontWeight: 700 }
-    : { color: o.color || "#fff", background: o.bg ? "rgba(0,0,0,0.55)" : "none", padding: o.kind === "text" && o.bg ? "0.2em 0.5em" : 0, borderRadius: "0.35em", fontWeight: o.kind === "text" ? 700 : 400, textShadow: o.kind === "text" && !o.bg ? "0 1px 6px rgba(0,0,0,0.5)" : "none" }),
+    : { color: o.color || "#fff", background: o.bg ? "rgba(0,0,0,0.55)" : "none", padding: o.kind === "text" && o.bg ? "0.2em 0.5em" : 0, borderRadius: "0.35em", fontWeight: o.kind === "text" ? fontOf(o.font).w : 400, fontFamily: o.kind === "text" ? fontOf(o.font).css : undefined, textShadow: o.kind === "text" && !o.bg ? "0 1px 6px rgba(0,0,0,0.5)" : "none" }),
 });
-function ItemBody({ o }) {
+const CARD = { background: "#fff", color: "#000", borderRadius: "0.9em", boxShadow: "0 2px 14px rgba(0,0,0,0.28)", fontFamily: "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif", width: "15em", textAlign: "center" };
+function PollSticker({ o, ctx }) {
+  const rows = (ctx?.votes || []).filter(v => v.sticker_id === o.id);
+  const my = rows.find(v => v.user_id === ctx?.me);
+  const show = !!my || !!ctx?.mine;
+  const n = [0, 0]; rows.forEach(v => { n[v.choice] = (n[v.choice] || 0) + 1; });
+  const tot = n[0] + n[1], pct = i => tot ? Math.round(n[i] * 100 / tot) : 0;
+  const can = ctx?.interactive && !my && !ctx?.mine;
+  return (
+    <div style={{ ...CARD, padding: "0.7em 0.7em 0.8em" }}>
+      <div style={{ fontWeight: 800, fontSize: "0.95em", marginBottom: "0.55em", wordBreak: "break-word" }}>{o.q || "Sondage"}</div>
+      <div style={{ display: "flex", gap: "0.4em" }}>
+        {[o.a, o.b].map((lab, i) => (
+          <div key={i} onClick={can ? (e) => { e.stopPropagation(); ctx.vote(o.id, i); } : undefined}
+            style={{ flex: 1, position: "relative", overflow: "hidden", borderRadius: "0.6em", background: "#EFEFEF", padding: "0.65em 0.3em", fontWeight: 700, fontSize: "0.85em", cursor: can ? "pointer" : "default", wordBreak: "break-word" }}>
+            {show && <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${pct(i)}%`, background: my?.choice === i ? "rgba(232,0,138,0.35)" : "rgba(0,0,0,0.1)" }} />}
+            <span style={{ position: "relative" }}>{lab || (i ? "Non" : "Oui")}{show ? ` · ${pct(i)}%` : ""}</span>
+          </div>
+        ))}
+      </div>
+      {ctx?.mine && <div style={{ fontSize: "0.7em", opacity: 0.55, marginTop: "0.5em" }}>{tot} vote{tot > 1 ? "s" : ""}</div>}
+    </div>
+  );
+}
+function QuestionSticker({ o, ctx }) {
+  const [txt, setTxt] = useState(""), [sent, setSent] = useState(false);
+  const can = ctx?.interactive && !ctx?.mine;
+  const send = () => { const v = txt.trim(); if (!v) return; ctx.answer(o, v); setSent(true); setTxt(""); };
+  return (
+    <div style={{ ...CARD, overflow: "hidden" }}>
+      <div style={{ background: "linear-gradient(135deg,#E8008A,#7B2FF7)", color: "#fff", padding: "0.75em", fontWeight: 800, fontSize: "0.95em", wordBreak: "break-word" }}>{o.q || "Pose-moi une question"}</div>
+      <div style={{ padding: "0.6em" }}>
+        {can ? (sent ? <div style={{ fontSize: "0.8em", opacity: 0.65 }}>Réponse envoyée ✓</div> : (
+          <div style={{ display: "flex", gap: "0.4em", alignItems: "center" }}>
+            <input value={txt} onChange={e => setTxt(e.target.value.slice(0, 200))} onFocus={() => ctx.setPaused(true)} onBlur={() => ctx.setPaused(false)} onKeyDown={e => { if (e.key === "Enter") send(); }} placeholder="Ta réponse…"
+              style={{ flex: 1, minWidth: 0, fontSize: 16, padding: "6px 8px", borderRadius: 8, border: "1px solid #ddd", outline: "none", fontFamily: "inherit" }} />
+            <button onClick={send} style={{ border: "none", background: "#E8008A", color: "#fff", borderRadius: 8, padding: "7px 10px", fontWeight: 700, cursor: "pointer" }}>→</button>
+          </div>
+        )) : <div style={{ fontSize: "0.78em", opacity: 0.55 }}>{ctx?.mine ? "Les réponses arrivent dans tes messages" : "Tape ici pour répondre"}</div>}
+      </div>
+    </div>
+  );
+}
+function LinkSticker({ o, ctx }) {
+  const href = cleanUrl(o.url); let host = o.label; try { host = host || new URL(href).hostname.replace(/^www\./, ""); } catch {}
+  const inner = <span style={{ display: "inline-flex", alignItems: "center", gap: "0.4em" }}>🔗 <b>{host || "Lien"}</b></span>;
+  const st = { ...CARD, width: "auto", display: "inline-block", padding: "0.5em 0.9em", fontSize: "0.95em", textDecoration: "none", color: "#0A58CA" };
+  return ctx?.interactive && href ? <a href={href} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} style={st}>{inner}</a> : <div style={st}>{inner}</div>;
+}
+function ItemBody({ o, ctx }) {
+  if (o.kind === "poll") return <PollSticker o={o} ctx={ctx} />;
+  if (o.kind === "question") return <QuestionSticker o={o} ctx={ctx} />;
+  if (o.kind === "link") return <LinkSticker o={o} ctx={ctx} />;
   if (o.kind === "music") return (
     <div style={{ display: "flex", alignItems: "center", gap: "0.55em", background: "#fff", color: "#000", borderRadius: "0.7em", padding: "0.35em 0.8em 0.35em 0.35em", fontFamily: IG_FONT, textAlign: "left" }}>
       <div style={{ width: "2.3em", height: "2.3em", borderRadius: "0.45em", background: `linear-gradient(135deg,${o.c1 || "#E8008A"},${o.c2 || "#7B2FF7"})`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.1em" }}>🎵</div>
@@ -2491,12 +2555,12 @@ function DrawLayer({ strokes, extra, ...rest }) {
     </svg>
   );
 }
-function StoryOverlays({ overlays }) {
+function StoryOverlays({ overlays, ctx }) {
   const list = overlays || [], draw = list.find(o => o.kind === "draw");
   return (<>
     <style>{STORY_CSS}</style>
     {draw && <DrawLayer strokes={draw.strokes} style={{ pointerEvents: "none" }} />}
-    {list.filter(o => o.kind !== "draw" && o.kind !== "filter").map(o => <div key={o.id} style={{ ...itemBox(o), pointerEvents: "none" }}><ItemBody o={o} /></div>)}
+    {list.filter(o => o.kind !== "draw" && o.kind !== "filter").map(o => <div key={o.id} style={{ ...itemBox(o), pointerEvents: ctx?.interactive && ["poll", "question", "link"].includes(o.kind) ? "auto" : "none" }}><ItemBody o={o} ctx={ctx} /></div>)}
   </>);
 }
 
@@ -2512,36 +2576,105 @@ const IcoSend = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none
 
 // ── CAMÉRA DE STORY (comme Instagram) : aperçu plein écran, photo (appui), vidéo (appui long), galerie, retourner la caméra ──
 const MediaPlugin = registerPlugin("Media");
-function StoryCamera({ onClose, onFile }) {
+const BG_GRADS = [["#E8008A", "#7B2FF7"], ["#FF512F", "#F09819"], ["#11998E", "#38EF7D"], ["#0F2027", "#2C5364"], ["#F7971E", "#FFD200"], ["#00C6FF", "#0072FF"], ["#8E2DE2", "#4A00E0"], ["#232526", "#414345"]];
+const makeBgFile = (i) => new Promise(res => {
+  const c = document.createElement("canvas"); c.width = 1080; c.height = 1920; const x = c.getContext("2d");
+  const g = x.createLinearGradient(0, 0, 1080, 1920); g.addColorStop(0, BG_GRADS[i % BG_GRADS.length][0]); g.addColorStop(1, BG_GRADS[i % BG_GRADS.length][1]);
+  x.fillStyle = g; x.fillRect(0, 0, 1080, 1920);
+  c.toBlob(b => res(new File([b], "story.jpg", { type: "image/jpeg" })), "image/jpeg", 0.9);
+});
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+function StoryCamera({ onClose, onFile, onTextStory }) {
   const [thumb, setThumb] = useState(null);
   useEffect(() => { let off = false; (async () => { try { if (Capacitor.getPlatform() !== "ios") return; const r = await MediaPlugin.getMedias({ quantity: 1, types: "all", thumbnailWidth: 240, thumbnailHeight: 240, thumbnailQuality: 70 }); const d = r?.medias?.[0]?.data; if (d && !off) setThumb(d.startsWith("data:") ? d : "data:image/jpeg;base64," + d); } catch {} })(); return () => { off = true; }; }, []);
   const vref = useRef(null), stream = useRef(null), recRef = useRef(null), chunks = useRef([]);
-  const galleryInput = useRef(null), holdTimer = useRef(null), recStart = useRef(0), raf = useRef(0), down = useRef(false);
+  const galleryInput = useRef(null), holdTimer = useRef(null), recStart = useRef(0), raf = useRef(0), down = useRef(false), cdTimer = useRef(0), alive = useRef(true);
   const [facing, setFacing] = useState("environment");
   const [err, setErr] = useState(null), [ready, setReady] = useState(false);
   const [recording, setRecording] = useState(false), [prog, setProg] = useState(0);
+  const [mode, setMode] = useState("story");           // "story" | "boomerang"
+  const [flash, setFlash] = useState(false), [torchOK, setTorchOK] = useState(false), [screenFlash, setScreenFlash] = useState(false);
+  const [timer, setTimer] = useState(0), [count, setCount] = useState(null), [busy, setBusy] = useState(false);
+  const [zoomCap, setZoomCap] = useState(null), [zoom, setZoom] = useState(1);
+  const zoomRef = useRef(1), pts = useRef(new Map()), pinch0 = useRef(null);
   const MAX_MS = 15000;
 
-  const stopStream = () => { stream.current?.getTracks().forEach(tr => tr.stop()); stream.current = null; };
-  const open = async (mode) => {
-    stopStream(); setReady(false);
+  const track = () => stream.current?.getVideoTracks?.()[0];
+  const setTorch = async (on) => { try { await track()?.applyConstraints({ advanced: [{ torch: on }] }); } catch {} };
+  const stopStream = () => { setTorch(false); stream.current?.getTracks().forEach(tr => tr.stop()); stream.current = null; };
+  const open = async (m) => {
+    stopStream(); setReady(false); setZoom(1); zoomRef.current = 1;
     if (!navigator.mediaDevices?.getUserMedia) { setErr("no-camera"); return; }
-    const video = { facingMode: { ideal: mode }, width: { ideal: 1080 }, height: { ideal: 1920 } };
+    const video = { facingMode: { ideal: m }, width: { ideal: 1080 }, height: { ideal: 1920 } };
     let s = null;
     try { s = await navigator.mediaDevices.getUserMedia({ video, audio: true }); }
     catch { try { s = await navigator.mediaDevices.getUserMedia({ video }); } catch (e) { setErr(e?.name || "denied"); return; } }
+    if (!alive.current) { s.getTracks().forEach(tr => tr.stop()); return; }
     stream.current = s; setErr(null);
+    let caps = {}; try { caps = track()?.getCapabilities?.() || {}; } catch {}
+    setTorchOK(!!caps.torch); setZoomCap(caps.zoom ? { min: caps.zoom.min || 1, max: Math.min(caps.zoom.max || 1, 8) } : null);
     const v = vref.current; if (v) { v.srcObject = s; try { await v.play(); } catch {} setReady(true); }
   };
-  useEffect(() => { open(facing); return () => { cancelAnimationFrame(raf.current); clearTimeout(holdTimer.current); try { recRef.current?.state === "recording" && recRef.current.stop(); } catch {} stopStream(); }; }, [facing]);
+  useEffect(() => { alive.current = true; open(facing); return () => { alive.current = false; clearInterval(cdTimer.current); cancelAnimationFrame(raf.current); clearTimeout(holdTimer.current); try { recRef.current?.state === "recording" && recRef.current.stop(); } catch {} stopStream(); }; }, [facing]);
 
-  const snap = () => {
+  // zoom : pincer sur l'aperçu (matériel si la caméra le permet, sinon numérique)
+  const maxZ = zoomCap ? zoomCap.max : 4, minZ = zoomCap ? zoomCap.min : 1;
+  const applyZoom = (z) => {
+    z = Math.min(maxZ, Math.max(minZ, z)); zoomRef.current = z; setZoom(z);
+    if (zoomCap) track()?.applyConstraints({ advanced: [{ zoom: z }] }).catch(() => {});
+  };
+  const pvDown = (e) => { pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.current.size === 2) { const [a, b] = [...pts.current.values()]; pinch0.current = { d: Math.hypot(a.x - b.x, a.y - b.y), z: zoomRef.current }; } };
+  const pvMove = (e) => { if (!pts.current.has(e.pointerId)) return; pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.current.size === 2 && pinch0.current) { const [a, b] = [...pts.current.values()]; applyZoom(pinch0.current.z * Math.hypot(a.x - b.x, a.y - b.y) / (pinch0.current.d || 1)); } };
+  const pvUp = (e) => { pts.current.delete(e.pointerId); if (pts.current.size < 2) pinch0.current = null; };
+  const digital = !zoomCap && zoom > 1;
+
+  const drawCover = (ctx, v, W, H) => {
+    const z = digital ? zoom : 1, sc = Math.max(W / v.videoWidth, H / v.videoHeight) * z, dw = v.videoWidth * sc, dh = v.videoHeight * sc;
+    ctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  };
+  const withFlash = async (fn) => {
+    if (flash && torchOK && facing === "environment") { await setTorch(true); await sleep(380); try { await fn(); } finally { setTorch(false); } }
+    else if (flash && facing === "user") { setScreenFlash(true); await sleep(380); try { await fn(); } finally { setScreenFlash(false); } }
+    else await fn();
+  };
+  const snap = () => withFlash(async () => {
     const v = vref.current; if (!v || !v.videoWidth) return;
     const W = 1080, H = 1920, c = document.createElement("canvas"); c.width = W; c.height = H;
-    const sc = Math.max(W / v.videoWidth, H / v.videoHeight), dw = v.videoWidth * sc, dh = v.videoHeight * sc;
-    c.getContext("2d").drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
-    c.toBlob(b => { if (b) onFile(new File([b], "story.jpg", { type: "image/jpeg" })); }, "image/jpeg", 0.9);
+    drawCover(c.getContext("2d"), v, W, H);
+    await new Promise(res => c.toBlob(b => { if (b) onFile(new File([b], "story.jpg", { type: "image/jpeg" })); res(); }, "image/jpeg", 0.9));
+  });
+
+  // Boomerang : 10 images en 1 s, puis une boucle aller-retour enregistrée en vidéo
+  const boomerang = async () => {
+    const v = vref.current; if (!v || !v.videoWidth || !window.MediaRecorder) { alert("Le Boomerang n'est pas disponible sur cet appareil."); return; }
+    const W = 720, H = 1280, frames = [];
+    setRecording(true); setProg(0);
+    const t0 = Date.now();
+    await withFlash(async () => {
+      for (let i = 0; i < 10; i++) {
+        const c = document.createElement("canvas"); c.width = W; c.height = H; drawCover(c.getContext("2d"), v, W, H); frames.push(c);
+        setProg((i + 1) / 10); await sleep(100);
+      }
+    });
+    setRecording(false); setBusy(true);
+    try {
+      const out = document.createElement("canvas"); out.width = W; out.height = H; const octx = out.getContext("2d");
+      const cs = out.captureStream(30);
+      const type = ["video/mp4", "video/webm;codecs=vp9", "video/webm"].find(x => MediaRecorder.isTypeSupported?.(x));
+      const rec = new MediaRecorder(cs, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 2500000 });
+      const parts = []; rec.ondataavailable = e => { if (e.data?.size) parts.push(e.data); };
+      const done = new Promise(res => { rec.onstop = res; });
+      const idx = []; for (let k = 0; k < 3; k++) { for (let i = 0; i < 10; i++) idx.push(i); for (let i = 8; i >= 1; i--) idx.push(i); }
+      octx.drawImage(frames[0], 0, 0); rec.start();
+      for (const i of idx) { octx.drawImage(frames[i], 0, 0); await sleep(75); }
+      rec.stop(); await done;
+      const mt = (rec.mimeType || type || "video/mp4").split(";")[0], ext = mt.includes("mp4") ? "mp4" : "webm";
+      if (alive.current) onFile(new File([new Blob(parts, { type: mt })], `boomerang.${ext}`, { type: mt }));
+    } catch { alert("Impossible de créer le Boomerang sur cet appareil."); }
+    finally { setBusy(false); }
   };
+
   const tick = () => { const p = Math.min(1, (Date.now() - recStart.current) / MAX_MS); setProg(p); if (p >= 1) stopRec(); else raf.current = requestAnimationFrame(tick); };
   const startRec = () => {
     const s = stream.current; if (!s || !window.MediaRecorder) return;
@@ -2550,61 +2683,102 @@ function StoryCamera({ onClose, onFile }) {
     chunks.current = []; recStart.current = Date.now();
     r.ondataavailable = e => { if (e.data?.size) chunks.current.push(e.data); };
     r.onstop = () => {
+      setTorch(false);
       const mt = (r.mimeType || type || "video/mp4").split(";")[0], ext = mt.includes("mp4") ? "mp4" : "webm";
       if (Date.now() - recStart.current < 800 || !chunks.current.length) return;
       onFile(new File([new Blob(chunks.current, { type: mt })], `story.${ext}`, { type: mt }));
     };
+    if (flash && torchOK && facing === "environment") setTorch(true);
     r.start(); recRef.current = r; setRecording(true); setProg(0); raf.current = requestAnimationFrame(tick);
   };
   const stopRec = () => { cancelAnimationFrame(raf.current); setRecording(false); try { recRef.current?.state === "recording" && recRef.current.stop(); } catch {} };
-  const pDown = (e) => { e.preventDefault(); down.current = true; try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {} holdTimer.current = setTimeout(() => { if (down.current) startRec(); }, 280); };
-  const pUp = () => { if (!down.current) return; down.current = false; clearTimeout(holdTimer.current); if (recRef.current?.state === "recording") stopRec(); else snap(); };
+
+  const runAction = () => (mode === "boomerang" ? boomerang() : snap());
+  const countdown = () => {
+    if (count !== null) { clearInterval(cdTimer.current); setCount(null); return; }   // un 2e appui annule
+    if (!timer) { runAction(); return; }
+    let n = timer; setCount(n);
+    cdTimer.current = setInterval(() => { n -= 1; if (n <= 0) { clearInterval(cdTimer.current); setCount(null); runAction(); } else setCount(n); }, 1000);
+  };
+  const canHold = mode === "story" && !timer;
+  const pDown = (e) => {
+    e.preventDefault(); if (busy) return; down.current = true; try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+    if (canHold && count === null) holdTimer.current = setTimeout(() => { if (down.current) startRec(); }, 280);
+  };
+  const pUp = () => {
+    if (!down.current) return; down.current = false; clearTimeout(holdTimer.current);
+    if (recRef.current?.state === "recording") stopRec(); else countdown();
+  };
   const pickGallery = (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const m = checkMedia(f); if (m) { alert(m); return; } onFile(f); };
 
   const R = 40, C = 2 * Math.PI * R;
   const round = { width: 46, height: 46, borderRadius: "50%", background: "rgba(40,40,40,0.55)", border: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 0 };
   const secs = Math.floor(prog * MAX_MS / 1000);
+  const showFlash = torchOK || facing === "user";
+  const label = (on) => ({ background: "none", border: "none", color: "#fff", opacity: on ? 1 : 0.6, fontSize: 13, fontWeight: 700, letterSpacing: "0.06em", cursor: "pointer", padding: "6px 10px", fontFamily: "inherit" });
   return (
     <div style={{ position: "fixed", top: 0, left: 0, width: "100vw", height: "100dvh", background: "#000", zIndex: 2000, overflow: "hidden", fontFamily: IG_FONT, touchAction: "none" }}>
-      <video ref={vref} playsInline muted autoPlay style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", transform: facing === "user" ? "scaleX(-1)" : "none", opacity: ready ? 1 : 0 }} />
+      <video ref={vref} playsInline muted autoPlay style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", transform: `${facing === "user" ? "scaleX(-1) " : ""}${digital ? `scale(${zoom})` : ""}`, opacity: ready ? 1 : 0 }} />
+      <div onPointerDown={pvDown} onPointerMove={pvMove} onPointerUp={pvUp} onPointerCancel={pvUp} style={{ position: "absolute", inset: 0 }} />
       <input ref={galleryInput} type="file" accept="image/*,video/*" onChange={pickGallery} style={{ display: "none" }} />
+      {screenFlash && <div style={{ position: "absolute", inset: 0, background: "#fff", zIndex: 5, opacity: 0.92, pointerEvents: "none" }} />}
       {err && (
         <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, padding: 30, textAlign: "center", color: "#fff" }}>
           <div style={{ fontSize: 16, lineHeight: 1.45, maxWidth: 300 }}>{err === "NotAllowedError" || err === "denied" ? "L'accès à la caméra est refusé. Autorise-la dans Réglages › GrouZ, ou choisis une photo dans ta galerie." : "Caméra indisponible. Choisis une photo ou une vidéo dans ta galerie."}</div>
           <button onClick={() => galleryInput.current?.click()} style={{ padding: "12px 22px", borderRadius: 24, border: "none", background: "#fff", color: "#000", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>Ouvrir la galerie</button>
         </div>
       )}
+      {count !== null && <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: 140, fontWeight: 300, textShadow: "0 2px 20px rgba(0,0,0,0.5)", pointerEvents: "none" }}>{count}</div>}
+      {busy && <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.55)", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: 16, fontWeight: 600, zIndex: 6 }}>Création du Boomerang…</div>}
       {/* haut */}
-      <div style={{ position: "absolute", top: 0, left: 0, right: 0, padding: "calc(10px + env(safe-area-inset-top, 0px)) 14px 10px", display: "flex", alignItems: "center", justifyContent: "space-between", background: "linear-gradient(rgba(0,0,0,0.35),transparent)" }}>
+      <div style={{ position: "absolute", top: 0, left: 0, right: 0, padding: "calc(10px + env(safe-area-inset-top, 0px)) 14px 10px", display: "flex", alignItems: "flex-start", justifyContent: "space-between", background: "linear-gradient(rgba(0,0,0,0.35),transparent)" }}>
         <button onClick={onClose} style={{ ...round, background: "transparent" }} aria-label="Fermer"><IcoClose /></button>
-        {recording && <div style={{ background: "#FF3B30", color: "#fff", fontSize: 13, fontWeight: 700, padding: "4px 12px", borderRadius: 14 }}>0:{String(secs).padStart(2, "0")}</div>}
-        <div style={{ width: 46 }} />
+        {recording && mode === "story" && <div style={{ background: "#FF3B30", color: "#fff", fontSize: 13, fontWeight: 700, padding: "4px 12px", borderRadius: 14, marginTop: 8 }}>0:{String(secs).padStart(2, "0")}</div>}
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, opacity: recording ? 0 : 1 }}>
+          {showFlash && <button onClick={() => setFlash(f => !f)} style={{ ...round, background: flash ? "#fff" : round.background }} aria-label="Flash"><svg width="22" height="22" viewBox="0 0 24 24" fill={flash ? "#000" : "none"} stroke={flash ? "#000" : "#fff"} strokeWidth="1.8" strokeLinejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg></button>}
+          <button onClick={() => setTimer(x => x === 0 ? 3 : x === 3 ? 10 : 0)} style={{ ...round, background: timer ? "#fff" : round.background, color: timer ? "#000" : "#fff", fontSize: 14, fontWeight: 800 }} aria-label="Minuteur">
+            {timer ? `${timer}s` : <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2M9.5 2h5" /></svg>}
+          </button>
+        </div>
       </div>
+      {digital || zoomCap ? (zoom > 1.05 && <div style={{ position: "absolute", left: "50%", bottom: "calc(190px + env(safe-area-inset-bottom, 0px))", transform: "translateX(-50%)", background: "rgba(0,0,0,0.5)", color: "#fff", fontSize: 13, fontWeight: 700, padding: "3px 10px", borderRadius: 12 }}>{zoom.toFixed(1)}×</div>) : null}
       {/* bas */}
-      <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "30px 24px calc(18px + env(safe-area-inset-bottom, 0px))", background: "linear-gradient(transparent,rgba(0,0,0,0.45))" }}>
+      <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "30px 24px calc(14px + env(safe-area-inset-bottom, 0px))", background: "linear-gradient(transparent,rgba(0,0,0,0.45))" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", maxWidth: 420, margin: "0 auto" }}>
           <button onClick={() => galleryInput.current?.click()} style={{ width: 46, height: 46, borderRadius: 10, border: "2px solid #fff", background: "rgba(255,255,255,0.15)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 0, opacity: recording ? 0 : 1, overflow: "hidden", backgroundImage: thumb ? `url(${thumb})` : "none", backgroundSize: "cover", backgroundPosition: "center" }} aria-label="Galerie">{!thumb && <IcoGallery />}</button>
           <div onPointerDown={pDown} onPointerUp={pUp} onPointerCancel={pUp} onContextMenu={e => e.preventDefault()}
             style={{ position: "relative", width: 92, height: 92, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", touchAction: "none", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }} aria-label="Photo ou vidéo">
             <svg width="92" height="92" viewBox="0 0 92 92" style={{ position: "absolute", transform: recording ? "scale(1.12)" : "none", transition: "transform .15s" }}>
               <circle cx="46" cy="46" r={R} fill="none" stroke="#fff" strokeWidth="5" opacity={recording ? 0.35 : 1} />
-              {recording && <circle cx="46" cy="46" r={R} fill="none" stroke="#FF3B30" strokeWidth="5" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - prog)} transform="rotate(-90 46 46)" />}
+              {recording && <circle cx="46" cy="46" r={R} fill="none" stroke={mode === "boomerang" ? "#fff" : "#FF3B30"} strokeWidth="5" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - prog)} transform="rotate(-90 46 46)" />}
             </svg>
-            <div style={{ width: recording ? 34 : 68, height: recording ? 34 : 68, borderRadius: recording ? 9 : "50%", background: recording ? "#FF3B30" : "#fff", transition: "all .15s" }} />
+            <div style={{ width: recording && mode === "story" ? 34 : 68, height: recording && mode === "story" ? 34 : 68, borderRadius: recording && mode === "story" ? 9 : "50%", background: recording && mode === "story" ? "#FF3B30" : "#fff", transition: "all .15s", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              {mode === "boomerang" && !recording && <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="2" strokeLinecap="round"><path d="M12 12c-2-3-3.5-4-5-4a4 4 0 000 8c1.500 0 3-1 5-4zm0 0c2 3 3.500 4 5 4a4 4 0 000-8c-1.500 0-3 1-5 4z" /></svg>}
+            </div>
           </div>
           <button onClick={() => setFacing(f => f === "user" ? "environment" : "user")} style={{ ...round, opacity: recording ? 0 : 1 }} aria-label="Retourner la caméra"><IcoFlip /></button>
         </div>
-        <div style={{ textAlign: "center", marginTop: 12, color: "#fff", fontSize: 13, fontWeight: 700, letterSpacing: "0.06em" }}>STORY</div>
+        <div style={{ display: "flex", justifyContent: "center", gap: 6, marginTop: 8, opacity: recording ? 0 : 1 }}>
+          <button onClick={() => onTextStory && onTextStory()} style={label(false)}>TEXTE</button>
+          <button onClick={() => setMode("story")} style={label(mode === "story")}>STORY</button>
+          <button onClick={() => setMode("boomerang")} style={label(mode === "boomerang")}>BOOMERANG</button>
+        </div>
       </div>
     </div>
   );
 }
 
 // ── ÉDITEUR DE STORY (texte, emojis, musique) – même présentation qu'Instagram ──
-function StoryEditor({ file, me, onCancel, onPublish, t }) {
-  const [url] = useState(() => URL.createObjectURL(file));
-  useEffect(() => () => URL.revokeObjectURL(url), [url]);
-  const isVideo = (file.type || "").startsWith("video");
+function StoryEditor({ file, me, onCancel, onPublish, t, textStart, bgMode, friendUsers, closeApi }) {
+  const [curFile, setCurFile] = useState(file);
+  const [url, setUrl] = useState(() => URL.createObjectURL(file));
+  const urlRef = useRef(url); urlRef.current = url;
+  useEffect(() => () => URL.revokeObjectURL(urlRef.current), []);
+  const isVideo = (curFile.type || "").startsWith("video");
+  const [bgIdx, setBgIdx] = useState(0), [form, setForm] = useState(null), [cfOpen, setCfOpen] = useState(false), [closeIds, setCloseIds] = useState([]);
+  const cycleBg = async () => { const n = (bgIdx + 1) % BG_GRADS.length; setBgIdx(n); const f = await makeBgFile(n); setCurFile(f); setUrl(old => { URL.revokeObjectURL(old); return URL.createObjectURL(f); }); };
+  useEffect(() => { if (textStart) setEd({ text: "", color: "#FFFFFF", bg: false, font: "sans" }); }, []);
+  useEffect(() => { closeApi?.list().then(setCloseIds).catch(() => {}); }, []);
   const [items, setItems] = useState([]);
   const [sel, setSel] = useState(null);
   const [ed, setEd] = useState(null);
@@ -2684,13 +2858,20 @@ function StoryEditor({ file, me, onCancel, onPublish, t }) {
   const saveText = () => {
     const v = ed.text.trim();
     if (!v) { if (ed.id) setItems(a => a.filter(o => o.id !== ed.id)); setEd(null); return; }
-    if (ed.id) setItems(a => a.map(o => o.id === ed.id ? { ...o, text: v, color: ed.color, bg: ed.bg } : o));
-    else { const id = uid(); setItems(a => [...a, { id, kind: "text", pill: ed.pill || undefined, text: v, x: 0.5, y: 0.5, size: ed.pill ? 6 : 8, color: ed.color, bg: ed.bg }]); setSel(id); }
+    if (ed.id) setItems(a => a.map(o => o.id === ed.id ? { ...o, text: v, color: ed.color, bg: ed.bg, font: ed.font } : o));
+    else { const id = uid(); setItems(a => [...a, { id, kind: "text", pill: ed.pill || undefined, text: v, x: 0.5, y: 0.5, size: ed.pill ? 6 : 8, color: ed.color, bg: ed.bg, font: ed.font }]); setSel(id); }
     setEd(null);
   };
   const cur = items.find(o => o.id === sel);
   const resize = (k) => setItems(a => a.map(o => o.id === sel ? { ...o, size: Math.min(45, Math.max(2.5, o.size * k)) } : o));
   const cycleAnim = () => setItems(a => a.map(o => { if (o.id !== sel) return o; const i = ANIM_ORDER.indexOf(o.anim || null); return { ...o, anim: ANIM_ORDER[(i + 1) % ANIM_ORDER.length] }; }));
+  const saveForm = () => {
+    const f = form; let item = null;
+    if (f.type === "poll") item = { kind: "poll", q: f.q.trim() || "Sondage", a: f.a.trim() || "Oui", b: f.b.trim() || "Non", size: 4.6 };
+    if (f.type === "question") item = { kind: "question", q: f.q.trim() || "Pose-moi une question", size: 4.6 };
+    if (f.type === "link") { const u = cleanUrl(f.url); if (!u) { alert("Entre une adresse de site valide (ex. grouz.fr)."); return; } item = { kind: "link", url: u, label: f.label.trim() || null, size: 4.6 }; }
+    const id = uid(); setItems(a => [...a, { id, x: 0.5, y: 0.5, ...item }]); setSel(id); setForm(null);
+  };
   const removeCur = () => { if (cur?.kind === "music") setMusic(null); setItems(a => a.filter(o => o.id !== cur.id)); setSel(null); };
 
   // ── musique
@@ -2714,7 +2895,7 @@ function StoryEditor({ file, me, onCancel, onPublish, t }) {
   useEffect(() => { const a = audioRef.current; if (a && music) a.play().catch(() => {}); }, [music?.url]);
   useEffect(() => { if (sheet !== "music") stopPreview(); }, [sheet]);
 
-  const publish = async () => {
+  const publish = async (audience = "all") => {
     if (busy) return; setBusy(true);
     try {
       let musicFile = music?.file || null;
@@ -2722,7 +2903,7 @@ function StoryEditor({ file, me, onCancel, onPublish, t }) {
       const overlays = [...items];
       if (strokes.length) overlays.push({ id: "draw", kind: "draw", strokes: strokes.map(s => ({ ...s, p: s.p.map(([x, y]) => [Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000]) })) });
       if (filter.id !== "normal") overlays.push({ id: "filter", kind: "filter", f: filter.id });
-      await onPublish({ overlays, musicFile, musicTitle: music ? `${music.title} · ${music.artist}` : null });
+      await onPublish({ overlays, musicFile, musicTitle: music ? `${music.title} · ${music.artist}` : null, audience, file: curFile });
     } finally { setBusy(false); }
   };
 
@@ -2749,11 +2930,12 @@ function StoryEditor({ file, me, onCancel, onPublish, t }) {
         </>) : (<>
           <button onClick={onCancel} style={{ ...tb, background: "transparent" }} aria-label="Retour"><IcoBack /></button>
           <div style={{ flex: 1 }} />
+          {bgMode && <button onClick={cycleBg} style={{ ...tb, background: `linear-gradient(135deg,${BG_GRADS[(bgIdx + 1) % BG_GRADS.length][0]},${BG_GRADS[(bgIdx + 1) % BG_GRADS.length][1]})`, border: "2px solid #fff" }} aria-label="Changer le fond" />}
           <button onClick={() => setFiltersOpen(v => !v)} style={{ ...tb, background: filtersOpen || fi ? "#fff" : tb.background }} aria-label="Filtres"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={filtersOpen || fi ? "#000" : "#fff"} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z" /><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" /></svg></button>
           <button onClick={() => setDrawing(true)} style={tb} aria-label="Dessiner"><IcoDraw /></button>
           <button onClick={() => { setStab("emoji"); setSheet("stickers"); }} style={tb} aria-label="Stickers et emojis"><IcoSticker /></button>
           <button onClick={() => setSheet("music")} style={tb} aria-label="Musique"><IcoMusic /></button>
-          <button onClick={() => setEd({ text: "", color: "#FFFFFF", bg: false })} style={{ ...tb, fontSize: 18 }} aria-label="Texte">Aa</button>
+          <button onClick={() => setEd({ text: "", color: "#FFFFFF", bg: false, font: "sans" })} style={{ ...tb, fontSize: 18 }} aria-label="Texte">Aa</button>
         </>)}
       </div>
       {/* scène */}
@@ -2767,7 +2949,7 @@ function StoryEditor({ file, me, onCancel, onPublish, t }) {
           <DrawLayer strokes={strokes} extra={live} style={{ pointerEvents: "none" }} />
           {items.map(o => (
             <div key={o.id} onPointerDown={e => down(e, o)} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-              onDoubleClick={() => o.kind === "text" && setEd({ id: o.id, text: o.text, color: o.color, bg: !!o.bg, pill: o.pill })}
+              onDoubleClick={() => o.kind === "text" && setEd({ id: o.id, text: o.text, color: o.color, bg: !!o.bg, pill: o.pill, font: o.font })}
               style={{ ...itemBox(o), cursor: "grab", touchAction: "none", pointerEvents: drawing ? "none" : "auto", outline: sel === o.id && !drawing ? "1.5px dashed rgba(255,255,255,0.9)" : "none", outlineOffset: 4, userSelect: "none", WebkitUserSelect: "none" }}><ItemBody o={o} /></div>
           ))}
           {fname && <div style={{ position: "absolute", left: 0, right: 0, top: "44%", textAlign: "center", fontSize: "9cqw", fontWeight: 300, letterSpacing: 1, textShadow: "0 2px 12px rgba(0,0,0,0.6)", pointerEvents: "none" }}>{fname}</div>}
@@ -2776,7 +2958,7 @@ function StoryEditor({ file, me, onCancel, onPublish, t }) {
           <div style={{ position: "absolute", bottom: 10, left: 0, right: 0, display: "flex", justifyContent: "center", gap: 10 }}>
             <button onClick={() => resize(0.85)} style={tb} aria-label="Plus petit">A−</button>
             <button onClick={() => resize(1.18)} style={tb} aria-label="Plus grand">A+</button>
-            {cur.kind === "text" && <button onClick={() => setEd({ id: cur.id, text: cur.text, color: cur.color, bg: !!cur.bg, pill: cur.pill })} style={tb} aria-label="Modifier">✏️</button>}
+            {cur.kind === "text" && <button onClick={() => setEd({ id: cur.id, text: cur.text, color: cur.color, bg: !!cur.bg, pill: cur.pill, font: cur.font })} style={tb} aria-label="Modifier">✏️</button>}
             {cur.kind === "emoji" && <button onClick={cycleAnim} style={{ ...tb, background: cur.anim ? "#fff" : tb.background }} aria-label="Animer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={cur.anim ? "#000" : "#fff"} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z" /></svg></button>}
             <button onClick={removeCur} style={tb} aria-label="Supprimer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF3B30" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6M10 11v6M14 11v6" /></svg></button>
           </div>
@@ -2809,18 +2991,22 @@ function StoryEditor({ file, me, onCancel, onPublish, t }) {
             ))}
           </div>
         )}
-        <div style={{ flexShrink: 0, padding: "10px 14px calc(12px + env(safe-area-inset-bottom, 0px))", display: "flex", alignItems: "center", gap: 10 }}>
-          <button onClick={publish} disabled={busy} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 10, height: 48, borderRadius: 24, border: "none", background: "rgba(38,38,38,0.9)", color: "#fff", fontSize: 15, fontWeight: 600, cursor: "pointer", opacity: busy ? 0.6 : 1, fontFamily: "inherit" }}>
-            {me && <Avatar user={me} size={28} t={t} />}<span>{busy ? "Publication…" : "Ta story"}</span>
+        <div style={{ flexShrink: 0, padding: "10px 14px calc(12px + env(safe-area-inset-bottom, 0px))", display: "flex", alignItems: "center", gap: 8 }}>
+          <button onClick={() => publish("all")} disabled={busy} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, height: 48, borderRadius: 24, border: "none", background: "rgba(38,38,38,0.9)", color: "#fff", fontSize: 14, fontWeight: 600, cursor: "pointer", opacity: busy ? 0.6 : 1, fontFamily: "inherit" }}>
+            {me && <Avatar user={me} size={26} t={t} />}<span>{busy ? "Publication…" : "Ta story"}</span>
           </button>
-          <button onClick={publish} disabled={busy} style={{ width: 48, height: 48, borderRadius: "50%", border: "none", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, opacity: busy ? 0.6 : 1 }} aria-label="Publier ma story"><IcoSend /></button>
+          <button onClick={() => setCfOpen(true)} disabled={busy} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, height: 48, borderRadius: 24, border: "none", background: "rgba(38,38,38,0.9)", color: "#fff", fontSize: 14, fontWeight: 600, cursor: "pointer", opacity: busy ? 0.6 : 1, fontFamily: "inherit" }} aria-label="Amis proches">
+            <span style={{ width: 26, height: 26, borderRadius: "50%", background: "#30D158", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, color: "#fff" }}>★</span><span>Amis proches</span>
+          </button>
+          <button onClick={() => publish("all")} disabled={busy} style={{ width: 48, height: 48, borderRadius: "50%", border: "none", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, opacity: busy ? 0.6 : 1 }} aria-label="Publier ma story"><IcoSend /></button>
         </div>
       </>)}
       {/* saisie du texte */}
       {ed && (
         <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.78)", zIndex: 6, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "calc(20px + env(safe-area-inset-top, 0px)) 20px 20px", gap: 18 }}>
           <textarea autoFocus value={ed.text} onChange={e => setEd({ ...ed, text: e.target.value.slice(0, 200) })} placeholder="Écris ici…" rows={3}
-            style={{ width: "100%", maxWidth: 420, background: ed.bg ? "rgba(255,255,255,0.12)" : "transparent", border: "none", outline: "none", resize: "none", textAlign: "center", color: ed.pill ? "#fff" : ed.color, fontSize: 28, fontWeight: 700, fontFamily: "inherit", borderRadius: 12 }} />
+            style={{ width: "100%", maxWidth: 420, background: ed.bg ? "rgba(255,255,255,0.12)" : "transparent", border: "none", outline: "none", resize: "none", textAlign: "center", color: ed.pill ? "#fff" : ed.color, fontSize: 28, fontWeight: fontOf(ed.font).w, fontFamily: ed.pill ? "inherit" : fontOf(ed.font).css, borderRadius: 12 }} />
+          {!ed.pill && <div style={{ display: "flex", gap: 8, overflowX: "auto", maxWidth: "100%", padding: "2px 4px" }}>{STORY_FONTS.map(f => <button key={f.id} onClick={() => setEd({ ...ed, font: f.id })} style={{ flexShrink: 0, padding: "8px 14px", borderRadius: 18, border: "none", background: (ed.font || "sans") === f.id ? "#fff" : "rgba(255,255,255,0.18)", color: (ed.font || "sans") === f.id ? "#000" : "#fff", fontSize: 15, fontWeight: f.w, fontFamily: f.css, cursor: "pointer" }}>{f.name}</button>)}</div>}
           {!ed.pill && <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", justifyContent: "center" }}>
             {STORY_COLORS.map(c => <button key={c} onClick={() => setEd({ ...ed, color: c })} aria-label={c} style={{ width: 30, height: 30, borderRadius: "50%", background: c, border: ed.color === c ? "3px solid #fff" : "2px solid rgba(255,255,255,0.4)", cursor: "pointer", padding: 0 }} />)}
             <button onClick={() => setEd({ ...ed, bg: !ed.bg })} style={{ ...tb, width: "auto", padding: "0 14px", borderRadius: 20, fontSize: 14, background: ed.bg ? "#fff" : "rgba(255,255,255,0.2)", color: ed.bg ? "#000" : "#fff" }}>Fond</button>
@@ -2854,9 +3040,51 @@ function StoryEditor({ file, me, onCancel, onPublish, t }) {
                   ["@ Mention", () => { setSheet(null); setEd({ text: "@", color: "#000", bg: false, pill: true }); }],
                   ["# Hashtag", () => { setSheet(null); setEd({ text: "#", color: "#000", bg: false, pill: true }); }],
                   ["🟢 DISPO", () => addPill("🟢 DISPO")],
+                  ["📊 Sondage", () => { setSheet(null); setForm({ type: "poll", q: "", a: "Oui", b: "Non" }); }],
+                  ["❓ Questions", () => { setSheet(null); setForm({ type: "question", q: "Pose-moi une question" }); }],
+                  ["🔗 Lien", () => { setSheet(null); setForm({ type: "link", url: "", label: "" }); }],
                 ].map(([label, fn]) => <button key={label} onClick={fn} style={{ background: "#fff", color: "#000", border: "none", borderRadius: 14, padding: "13px 16px", fontSize: 16, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>{label}</button>)}
               </div>}
             </div>
+          </div>
+        </div>
+      )}
+      {/* formulaire sondage / question / lien */}
+      {form && (
+        <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.78)", zIndex: 6, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 24, gap: 12 }}>
+          <div style={{ fontWeight: 700, fontSize: 18 }}>{form.type === "poll" ? "Sondage" : form.type === "question" ? "Questions" : "Lien"}</div>
+          {form.type !== "link" && <input autoFocus value={form.q} onChange={e => setForm({ ...form, q: e.target.value.slice(0, 80) })} placeholder={form.type === "poll" ? "Pose ta question…" : "Pose-moi une question"} style={{ width: "100%", maxWidth: 380, padding: "13px 14px", borderRadius: 12, border: "none", fontSize: 16, outline: "none", fontFamily: "inherit" }} />}
+          {form.type === "poll" && <div style={{ display: "flex", gap: 10, width: "100%", maxWidth: 380 }}>
+            <input value={form.a} onChange={e => setForm({ ...form, a: e.target.value.slice(0, 20) })} placeholder="Oui" style={{ flex: 1, minWidth: 0, padding: "13px 14px", borderRadius: 12, border: "none", fontSize: 16, outline: "none", fontFamily: "inherit" }} />
+            <input value={form.b} onChange={e => setForm({ ...form, b: e.target.value.slice(0, 20) })} placeholder="Non" style={{ flex: 1, minWidth: 0, padding: "13px 14px", borderRadius: 12, border: "none", fontSize: 16, outline: "none", fontFamily: "inherit" }} />
+          </div>}
+          {form.type === "link" && <>
+            <input autoFocus value={form.url} onChange={e => setForm({ ...form, url: e.target.value })} placeholder="Adresse du site (ex. grouz.fr)" autoCapitalize="none" autoCorrect="off" style={{ width: "100%", maxWidth: 380, padding: "13px 14px", borderRadius: 12, border: "none", fontSize: 16, outline: "none", fontFamily: "inherit" }} />
+            <input value={form.label} onChange={e => setForm({ ...form, label: e.target.value.slice(0, 30) })} placeholder="Texte affiché (facultatif)" style={{ width: "100%", maxWidth: 380, padding: "13px 14px", borderRadius: 12, border: "none", fontSize: 16, outline: "none", fontFamily: "inherit" }} />
+          </>}
+          <div style={{ display: "flex", gap: 12, marginTop: 6 }}>
+            <button onClick={() => setForm(null)} style={{ ...tb, width: "auto", padding: "0 22px", borderRadius: 22, fontSize: 15, background: "rgba(255,255,255,0.2)" }}>Annuler</button>
+            <button onClick={saveForm} style={{ ...tb, width: "auto", padding: "0 26px", borderRadius: 22, fontSize: 15, background: "#fff", color: "#000" }}>Ajouter</button>
+          </div>
+        </div>
+      )}
+      {/* amis proches */}
+      {cfOpen && (
+        <div onClick={() => setCfOpen(false)} style={sheetWrap}>
+          <div onClick={e => e.stopPropagation()} style={sheetBox("72%")}>
+            <div style={{ width: 40, height: 4, borderRadius: 2, background: "rgba(255,255,255,0.3)", margin: "0 auto 10px" }} />
+            <div style={{ textAlign: "center", fontWeight: 700, fontSize: 16 }}>Amis proches</div>
+            <div style={{ textAlign: "center", color: "#a8a8a8", fontSize: 13, margin: "4px 0 10px" }}>Seules ces personnes verront cette story. Personne n'est prévenu de la liste.</div>
+            <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
+              {(friendUsers || []).map(u => { const on = closeIds.includes(u.id); return (
+                <div key={u.id} onClick={() => { setCloseIds(a => on ? a.filter(x => x !== u.id) : [...a, u.id]); closeApi?.set(u.id, !on).catch(() => {}); }} style={{ display: "flex", alignItems: "center", gap: 12, padding: "9px 2px", cursor: "pointer" }}>
+                  <Avatar user={u} size={44} t={t} />
+                  <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 600, fontSize: 15 }}>{u.name}</div><div style={{ color: "#a8a8a8", fontSize: 12 }}>@{u.pseudo}</div></div>
+                  <div style={{ width: 24, height: 24, borderRadius: "50%", border: on ? "none" : "2px solid #777", background: on ? "#30D158" : "none", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 800 }}>{on ? "✓" : ""}</div>
+                </div>); })}
+              {!(friendUsers || []).length && <div style={{ textAlign: "center", color: "#a8a8a8", padding: 24, fontSize: 14 }}>Ajoute d'abord des amis pour créer ta liste.</div>}
+            </div>
+            <button onClick={() => { setCfOpen(false); publish("close"); }} disabled={!closeIds.length || busy} style={{ marginTop: 10, height: 48, borderRadius: 24, border: "none", background: closeIds.length ? "#30D158" : "rgba(255,255,255,0.15)", color: "#fff", fontSize: 15, fontWeight: 700, cursor: closeIds.length ? "pointer" : "default", fontFamily: "inherit" }}>Partager avec {closeIds.length} ami{closeIds.length > 1 ? "s" : ""} proche{closeIds.length > 1 ? "s" : ""}</button>
           </div>
         </div>
       )}
@@ -2908,6 +3136,7 @@ function StoryViewer({ groups, startGroup, me, onClose, onDelete, actions, t }) 
   const [viewersOpen, setViewersOpen] = useState(false);
   const [viewers, setViewers] = useState(null);
   const [likedMap, setLikedMap] = useState(() => { const m = {}; groups.forEach(g => g.items.forEach(s => { m[s.id] = !!s.likes?.some(l => l.user_id === me.id); })); return m; });
+  const [votes, setVotes] = useState([]), [burst, setBurst] = useState(null);
   const elapsed = useRef(0);
   const vref = useRef(null), aref = useRef(null);
   const group = groups[gi]; const story = group?.items[si];
@@ -2917,6 +3146,7 @@ function StoryViewer({ groups, startGroup, me, onClose, onDelete, actions, t }) 
     else onClose();
   }, [si, gi, group, groups, onClose]);
   const prev = () => { if (si > 0) { setSi(si - 1); setProg(0); } else if (gi > 0) { setGi(gi - 1); setSi(0); setProg(0); } else setProg(0); };
+  useEffect(()=>{ setVotes([]); if (story && (story.overlays||[]).some(o=>o.kind==="poll")) actions.listStoryVotes(story).then(setVotes).catch(()=>{}); },[story?.id]);
   useEffect(()=>{ if (story) { writeSeen(story.id); if (story.user_id !== me.id) actions.viewStory(story); } elapsed.current = 0; setText(""); setSent(false); setViewersOpen(false); },[story?.id]);
   useEffect(()=>{
     if (!story || story.media_type === "video" || paused) return;
@@ -2930,7 +3160,12 @@ function StoryViewer({ groups, startGroup, me, onClose, onDelete, actions, t }) 
   const liked = !!likedMap[story.id];
   const likeCount = (story.likes?.length || 0);
   const openViewers = () => { setViewersOpen(true); setPaused(true); setViewers(null); actions.listStoryViews(story).then(setViewers).catch(()=>setViewers([])); };
-  const toggleLike = () => { setLikedMap(m => ({ ...m, [story.id]: !liked })); (liked ? actions.unlikeStory : actions.likeStory)(story); };
+  const toggleLike = () => { if (!liked) pop("❤️"); setLikedMap(m => ({ ...m, [story.id]: !liked })); (liked ? actions.unlikeStory : actions.likeStory)(story); };
+  const pop = (em) => { setBurst({ em, k: Date.now() }); setTimeout(() => setBurst(null), 1300); };
+  const react = async (em) => { pop(em); await actions.replyStory(story, em); };
+  const ctx = { interactive: true, me: me.id, mine, votes, setPaused,
+    vote: (sid, c) => { setVotes(v => [...v, { sticker_id: sid, user_id: me.id, choice: c }]); actions.voteStory(story, sid, c); },
+    answer: (o, txt) => actions.answerQuestion(story, o.q || "Question", txt) };
   const reply = async () => {
     const v = text.trim(); if (!v) return;
     setText(""); setSent(true); setPaused(false);
@@ -2940,12 +3175,13 @@ function StoryViewer({ groups, startGroup, me, onClose, onDelete, actions, t }) 
   return (
     <div {...swipeDown(()=>{ if (viewersOpen) { setViewersOpen(false); setPaused(false); } else onClose(); }, ()=>{ if (mine && !viewersOpen) openViewers(); })} style={{position:"fixed",inset:0,background:"#000",zIndex:400,display:"flex",alignItems:"center",justifyContent:"center"}}>
       <div style={{position:"relative",width:"100%",maxWidth:480,height:"100%",background:"#000"}}>
-        <div style={{position:"absolute",left:"50%",top:"50%",transform:"translate(-50%,-50%)",...STAGE,width:"min(100%, calc(100dvh * 9 / 16))"}}>
+        <div style={{position:"absolute",left:"50%",top:"50%",transform:"translate(-50%,-50%)",...STAGE,width:"min(100%, calc(100dvh * 9 / 16))",pointerEvents:"none",zIndex:4}}>
           {story.media_type === "video"
             ? <video ref={vref} key={story.id} src={story.url} autoPlay playsInline muted={!!story.music_url} onEnded={next} onTimeUpdate={e=>{ const v=e.currentTarget; if (v.duration) setProg(v.currentTime / v.duration); }} style={{width:"100%",height:"100%",objectFit:"contain",filter:filterCssOf(story.overlays)}} />
             : <><img src={story.url} alt="" aria-hidden style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover",filter:"blur(28px) brightness(0.7)",transform:"scale(1.2)"}} /><img key={story.id} src={story.url} alt="" style={{position:"relative",width:"100%",height:"100%",objectFit:"contain",filter:filterCssOf(story.overlays)}} /></>}
-          <StoryOverlays overlays={story.overlays} />
+          <StoryOverlays overlays={story.overlays} ctx={ctx} />
         </div>
+        {burst && <div key={burst.k} style={{position:"absolute",left:"50%",bottom:130,zIndex:7,fontSize:64,pointerEvents:"none",animation:"gzRise 1.2s ease-out forwards"}}>{burst.em}</div>}
         {story.music_url && <audio ref={aref} key={"m"+story.id} src={story.music_url} autoPlay loop />}
         <div style={{position:"absolute",top:0,left:0,right:0,zIndex:6,padding:"calc(10px + env(safe-area-inset-top, 0px)) 12px 0",background:"linear-gradient(rgba(0,0,0,0.55),transparent)",paddingBottom:24}}>
           <div style={{display:"flex",gap:4,marginBottom:10}}>
@@ -2953,7 +3189,7 @@ function StoryViewer({ groups, startGroup, me, onClose, onDelete, actions, t }) 
           </div>
           <div style={{display:"flex",alignItems:"center",gap:10}}>
             <Avatar user={group.user} size={34} t={t}/>
-            <div style={{flex:1,color:"#fff",fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:14,minWidth:0}}><b>{group.user.pseudo}</b> <span style={{opacity:0.7,fontSize:12}}>{agoLabel(story.created_at)}</span>{story.music_title && <div style={{fontSize:11,opacity:0.85,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>🎵 {story.music_title}</div>}</div>
+            <div style={{flex:1,color:"#fff",fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:14,minWidth:0}}><b>{group.user.pseudo}</b> <span style={{opacity:0.7,fontSize:12}}>{agoLabel(story.created_at)}</span>{story.audience==="close" && <span style={{marginLeft:8,background:"#30D158",color:"#fff",fontSize:10,fontWeight:700,padding:"2px 7px",borderRadius:10}}>★ Amis proches</span>}{story.music_title && <div style={{fontSize:11,opacity:0.85,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>🎵 {story.music_title}</div>}</div>
             {mine && <button onClick={()=>{ setPaused(true); if (window.confirm("Supprimer cette story ?")) { onDelete(story); onClose(); } else setPaused(false); }} style={{background:"rgba(0,0,0,0.45)",border:"none",width:40,height:40,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",padding:0,flexShrink:0}} aria-label="Supprimer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF3B30" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6M10 11v6M14 11v6"/></svg></button>}
             <button onClick={onClose} style={{background:"none",border:"none",color:"#fff",fontSize:22,cursor:"pointer"}} aria-label="Fermer">✕</button>
           </div>
@@ -2982,13 +3218,17 @@ function StoryViewer({ groups, startGroup, me, onClose, onDelete, actions, t }) 
               <span>👁 {story.views?.length || 0} vue{(story.views?.length||0)>1?"s":""}</span><span>❤️ {likeCount}</span><span style={{opacity:0.7}}>▲</span>
             </button>
           ) : (
-            <div style={{display:"flex",alignItems:"center",gap:10}}>
-              <input value={text} onChange={e=>setText(e.target.value.slice(0,300))} onFocus={()=>setPaused(true)} onBlur={()=>setPaused(false)} onKeyDown={e=>{ if (e.key==="Enter") reply(); }}
-                placeholder={sent ? "Envoyé ✓" : `Répondre à ${group.user.pseudo}…`}
-                style={{flex:1,padding:"12px 16px",borderRadius:24,border:"1px solid rgba(255,255,255,0.6)",background:"rgba(0,0,0,0.25)",color:"#fff",fontSize:14,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",outline:"none"}} />
-              {text.trim()
-                ? <button onClick={reply} aria-label="Envoyer" style={{background:"none",border:"none",cursor:"pointer",display:"flex",padding:4}}><SendIcon size={26} color="#fff"/></button>
-                : <button onClick={toggleLike} aria-label="J'aime" style={{background:"none",border:"none",cursor:"pointer",display:"flex",padding:4}}><HeartIcon size={28} filled={liked} color="#fff"/></button>}
+            <div>
+              <div style={{display:"flex",justifyContent:"space-between",padding:"0 4px 10px"}}>
+                {["😂","😮","😍","😢","👏","🔥"].map(em=><button key={em} onClick={()=>react(em)} style={{background:"none",border:"none",fontSize:30,cursor:"pointer",padding:2}} aria-label={"Réagir "+em}>{em}</button>)}
+              </div>
+              <div style={{display:"flex",alignItems:"center",gap:8}}>
+                <input value={text} onChange={e=>setText(e.target.value.slice(0,300))} onFocus={()=>setPaused(true)} onBlur={()=>setPaused(false)} onKeyDown={e=>{ if (e.key==="Enter") reply(); }}
+                  placeholder={sent ? "Envoyé ✓" : "Envoyer un message…"}
+                  style={{flex:1,minWidth:0,padding:"12px 16px",borderRadius:24,border:"1px solid rgba(255,255,255,0.6)",background:"rgba(0,0,0,0.25)",color:"#fff",fontSize:16,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",outline:"none"}} />
+                <button onClick={toggleLike} aria-label="J'aime" style={{background:"none",border:"none",cursor:"pointer",display:"flex",padding:4}}><HeartIcon size={28} filled={liked} color="#fff"/></button>
+                <button onClick={reply} aria-label="Envoyer" style={{background:"none",border:"none",cursor:text.trim()?"pointer":"default",display:"flex",padding:4,opacity:text.trim()?1:0.55}}><SendIcon size={26} color="#fff"/></button>
+              </div>
             </div>
           )}
         </div>
@@ -3226,7 +3466,7 @@ function FeedItem({ p, me, actions, onOpenComments, onOpenProfile, t }) {
   );
 }
 
-function GalleryPage({ me, posts, stories, activities, friendIds, actions, focusPostId, onFocusDone, onOpenProfile, onAddPost, onDeletePost, onAddStory, onDeleteStory, t }) {
+function GalleryPage({ me, posts, stories, activities, friendIds, friendUsers, actions, focusPostId, onFocusDone, onOpenProfile, onAddPost, onDeletePost, onAddStory, onDeleteStory, t }) {
   const [scope, setScope] = useState("all");   // "friends" | "all"
   const [cat, setCat] = useState("Tous");
   const [sort, setSortState] = useState(() => { try { return localStorage.getItem("grouz_souvenirs_sort") === "popular" ? "popular" : "recent"; } catch { return "recent"; } });
@@ -3236,6 +3476,8 @@ function GalleryPage({ me, posts, stories, activities, friendIds, actions, focus
   const [storyView, setStoryView] = useState(null);
   const [storyDraft, setStoryDraft] = useState(null);
   const [storyCam, setStoryCam] = useState(false);
+  const [storyText, setStoryText] = useState(false);
+  const closeApi = { list: () => api.listCloseFriends(me.id), set: (id, on) => api.setCloseFriend(me.id, id, on) };
   useEffect(()=>{ if (focusPostId && posts.some(p=>p.id===focusPostId)) { setViewId(focusPostId); onFocusDone?.(); } },[focusPostId, posts]);
   const rootRef = useRef(null);
   useEffect(()=>{
@@ -3293,8 +3535,8 @@ function GalleryPage({ me, posts, stories, activities, friendIds, actions, focus
       ))}
       {composer && <Portal><PostComposer me={me} activities={activities} onClose={()=>setComposer(false)} onSubmit={onAddPost} t={t} /></Portal>}
       {viewPost && <Portal><PostViewer post={viewPost} me={me} actions={actions} onClose={()=>setViewId(null)} onOpenProfile={onOpenProfile} onDelete={onDeletePost} t={t} /></Portal>}
-      {storyCam && <Portal><StoryCamera onClose={()=>setStoryCam(false)} onFile={f=>{ setStoryCam(false); setStoryDraft(f); }} /></Portal>}
-      {storyDraft && <Portal><StoryEditor file={storyDraft} me={me} onCancel={()=>setStoryDraft(null)} onPublish={async o=>{ await onAddStory(storyDraft, o); setStoryDraft(null); }} t={t} /></Portal>}
+      {storyCam && <Portal><StoryCamera onClose={()=>setStoryCam(false)} onFile={f=>{ setStoryCam(false); setStoryText(false); setStoryDraft(f); }} onTextStory={async()=>{ const f = await makeBgFile(0); setStoryCam(false); setStoryText(true); setStoryDraft(f); }} /></Portal>}
+      {storyDraft && <Portal><StoryEditor file={storyDraft} me={me} textStart={storyText} bgMode={storyText} friendUsers={friendUsers} closeApi={closeApi} onCancel={()=>{ setStoryDraft(null); setStoryText(false); }} onPublish={async o=>{ await onAddStory(o.file || storyDraft, o); setStoryDraft(null); setStoryText(false); }} t={t} /></Portal>}
       {storyView && <Portal><StoryViewer groups={storyView.groups} startGroup={storyView.i} me={me} actions={actions} onClose={()=>setStoryView(null)} onDelete={onDeleteStory} t={t} /></Portal>}
     </div>
   );
@@ -3951,6 +4193,9 @@ export default function App() {
     likeStory: (st) => api.likeStory(st.id, me0.id).catch(console.error),
     unlikeStory: (st) => api.unlikeStory(st.id, me0.id).catch(console.error),
     replyStory: (st, text) => api.sendDM(me0.id, st.user_id, "↩️ Réponse à ta story : " + text).catch(fail),
+    answerQuestion: (st, q, text) => api.sendDM(me0.id, st.user_id, `💬 Réponse à ta question « ${q} » : ${text}`).catch(fail),
+    listStoryVotes: (st) => api.listStoryVotes(st.id),
+    voteStory: (st, sid, c) => api.voteStory(st.id, sid, me0.id, c).catch(console.error),
   };
   const sendPostToFriend = (u, p) => api.sendDM(me0.id, u.id, `📷 Souvenir de @${p.author?.pseudo}${p.caption?" : "+p.caption:""}\n${p.url}`).catch(fail);
   const handleAddPost = async (d) => { try { await api.createPost(me0.id, d); await refreshPosts(); return true; } catch(e) { fail(e); return false; } };
@@ -4569,7 +4814,7 @@ export default function App() {
           {page==="gallery"&&(
             <div style={{paddingBottom:BOTTOM_NAV_H+16}}>
               <GalleryPage me={me} posts={posts.filter(p=>!blockedIds.includes(p.user_id))} stories={stories.filter(x=>!blockedIds.includes(x.user_id))} activities={activities}
-                friendIds={friendIds} actions={postActions} focusPostId={focusPostId} onFocusDone={()=>setFocusPostId(null)} onOpenProfile={setProfileUser} onAddPost={handleAddPost} onDeletePost={handleDeletePost} onAddStory={handleAddStory} onDeleteStory={handleDeleteStory} t={t} />
+                friendIds={friendIds} friendUsers={allUsers.filter(u=>friendIds.includes(u.id))} actions={postActions} focusPostId={focusPostId} onFocusDone={()=>setFocusPostId(null)} onOpenProfile={setProfileUser} onAddPost={handleAddPost} onDeletePost={handleDeletePost} onAddStory={handleAddStory} onDeleteStory={handleDeleteStory} t={t} />
             </div>
           )}
 
