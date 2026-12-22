@@ -11,7 +11,8 @@ const realId = platform === "ios" ? env.VITE_ADMOB_BANNER_IOS : env.VITE_ADMOB_B
 const AD_ID = realId || TEST_IDS[platform] || TEST_IDS.ios;
 const IS_TEST = !realId;
 
-export const adsSupported = () => Capacitor.isNativePlatform() && env.VITE_ADS_ENABLED !== "false";
+// Les pubs ne s'activent que si un identifiant de bannière réel est réglé dans Codemagic (sinon : aucune pub, aucun plugin).
+export const adsSupported = () => Capacitor.isNativePlatform() && !!realId && env.VITE_ADS_ENABLED !== "false";
 export const AD_HEIGHT = 60;   // place réservée en bas des pages quand la bannière est visible
 
 let chain = Promise.resolve(), ready = false, created = false, visible = false, usedMargin = null;
