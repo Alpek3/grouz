@@ -789,7 +789,7 @@ function SettingsPage({isPrivate=false, onTogglePrivate, savedCount=0, onOpenSav
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 23/12-F · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 23/12-G · Fait avec ♥</p>
     </div>
   );
 }
@@ -3728,6 +3728,21 @@ function Thumb({ f, on, onClick, onRemove, t }) {
 
 function ShareModal({ post, friends, onSend, onClose, t }) {
   const [sentTo, setSentTo] = useState({});
+  const [q, setQ] = useState("");
+  const [freq, setFreq] = useState({});   // amis les plus écrits (d'après les derniers messages)
+  useEffect(() => {
+    let alive = true;
+    api.listRecentDMs().then(rows => {
+      const ids = new Set(friends.map(u => u.id)), f = {};
+      rows.forEach((m, i) => [m.sender_id, m.receiver_id].forEach(id => { if (ids.has(id)) { const o = f[id] || (f[id] = { n: 0, last: 0 }); o.n++; if (!o.last) o.last = rows.length - i; } }));
+      if (alive) setFreq(f);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const norm = x => (x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const shown = friends
+    .filter(u => !q.trim() || norm(u.pseudo).includes(norm(q)) || norm(u.name).includes(norm(q)))
+    .sort((a, b) => (freq[b.id]?.n || 0) - (freq[a.id]?.n || 0) || (freq[b.id]?.last || 0) - (freq[a.id]?.last || 0) || norm(a.name).localeCompare(norm(b.name)));
   const nativeShare = () => {
     const text = `Regarde ce souvenir de @${post.author?.pseudo} sur GrouZ`;
     if (navigator.share) navigator.share({ title: "GrouZ", text, url: post.url }).catch(()=>{});
@@ -3741,7 +3756,9 @@ function ShareModal({ post, friends, onSend, onClose, t }) {
           <button onClick={onClose} style={{background:"none",border:"none",color:t.text3,fontSize:20,cursor:"pointer"}}>✕</button>
         </div>
         {friends.length===0 && <p style={{color:t.text3,fontSize:13,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif"}}>Ajoute des amis pour leur envoyer ce souvenir en message.</p>}
-        {friends.map(u=>(
+        {friends.length>0 && <input value={q} onChange={e=>setQ(e.target.value)} placeholder="🔍 Rechercher un ami (nom ou pseudo)" style={{width:"100%",boxSizing:"border-box",padding:"10px 14px",borderRadius:12,background:t.input,border:`1px solid ${t.border}`,color:t.text,fontSize:14,outline:"none",marginBottom:8,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif"}} />}
+        {friends.length>0 && shown.length===0 && <p style={{color:t.text3,fontSize:13,textAlign:"center",padding:"10px 0"}}>Aucun ami ne correspond.</p>}
+        {shown.map(u=>(
           <div key={u.id} style={{display:"flex",alignItems:"center",gap:12,padding:"8px 0"}}>
             <Avatar user={u} size={40} t={t}/>
             <div style={{flex:1,color:t.text,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:14}}>{u.name}<div style={{color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:11}}>@{u.pseudo}</div></div>
