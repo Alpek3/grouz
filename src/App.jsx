@@ -8,6 +8,8 @@ import { registerPlugin, Capacitor } from "@capacitor/core";
 import { TRACKS, MUSIC_MOODS } from "./music";
 import { gifsEnabled, gifProvider, searchGifs } from "./gifs";
 import L from "leaflet";
+import { PLACE_CATS, searchPlaces, nearbyPlaces, getPosOnce, distLabel } from "./places";
+import { EMOJI_CATS } from "./emojis";
 import "leaflet/dist/leaflet.css";
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
@@ -96,6 +98,33 @@ function AdBanner({ index=0, onAction, t }) {
   );
 }
 
+const postMedia = p => (p.media && p.media.length ? p.media : [{ url: p.url, type: p.media_type }]);
+// Carrousel façon Instagram : on glisse pour voir toutes les photos / vidéos du souvenir
+function MultiMedia({ media, fit = "cover", active = true, muted = true, slideStyle, onToggleMute }) {
+  const [idx, setIdx] = useState(0);
+  const ref = useRef(null), vids = useRef({}), raf = useRef(0);
+  const onScroll = () => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(() => { const el = ref.current; if (!el) return; const i = Math.round(el.scrollLeft / Math.max(1, el.clientWidth)); setIdx(x => x === i ? x : i); }); };
+  useEffect(() => { Object.entries(vids.current).forEach(([k, v]) => { if (!v) return; if (active && +k === idx) v.play().catch(() => {}); else v.pause(); }); }, [idx, active]);
+  const hasVid = media.some(m => m.type === "video");
+  return (
+    <div style={{ position: "relative", width: "100%", height: "100%" }}>
+      <div ref={ref} onScroll={onScroll} data-noswipe style={{ display: "flex", overflowX: "auto", scrollSnapType: "x mandatory", WebkitOverflowScrolling: "touch", width: "100%", height: "100%", scrollbarWidth: "none" }}>
+        {media.map((m, i) => (
+          <div key={i} style={{ flex: "0 0 100%", scrollSnapAlign: "start", scrollSnapStop: "always", height: "100%", background: "#000", ...slideStyle }}>
+            {m.type === "video"
+              ? <video ref={el => { vids.current[i] = el; }} src={m.url} loop muted={muted} playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: fit, background: "#000", display: "block" }} />
+              : <img src={m.url} alt="" loading={i < 2 ? "eager" : "lazy"} decoding="async" style={{ width: "100%", height: "100%", objectFit: fit, display: "block" }} />}
+          </div>
+        ))}
+      </div>
+      <div style={{ position: "absolute", top: 10, right: 10, background: "rgba(0,0,0,0.6)", color: "#fff", borderRadius: 12, fontSize: 12, fontWeight: 600, padding: "3px 9px", pointerEvents: "none" }}>{idx + 1}/{media.length}</div>
+      <div style={{ position: "absolute", left: 0, right: 0, bottom: 8, display: "flex", justifyContent: "center", gap: 5, pointerEvents: "none" }}>
+        {media.map((_, i) => <span key={i} style={{ width: 6, height: 6, borderRadius: "50%", background: i === idx ? "#fff" : "rgba(255,255,255,0.45)", boxShadow: "0 0 3px rgba(0,0,0,0.4)" }} />)}
+      </div>
+      {hasVid && onToggleMute && <button onClick={e => { e.stopPropagation(); onToggleMute(); }} aria-label="Son" style={{ position: "absolute", right: 10, bottom: 22, width: 30, height: 30, borderRadius: "50%", border: "none", background: "rgba(0,0,0,0.6)", color: "#fff", fontSize: 14, cursor: "pointer" }}>{muted ? "🔇" : "🔊"}</button>}
+    </div>
+  );
+}
 function useMemoPhoto(file) {
   const [u,setU]=useState(null);
   useEffect(()=>{ if(!file){setU(null);return;} const x=URL.createObjectURL(file); setU(x); return ()=>URL.revokeObjectURL(x); },[file]);
@@ -457,7 +486,7 @@ function ProfileModal({user, currentUser, onClose, onAddFriend, onOpenDM, onRepo
                 {pList.map(p=>(
                   <div key={p.id} onClick={()=>setPView(p.id)} style={{position:"relative",aspectRatio:"1",background:t.bg3,overflow:"hidden",cursor:"pointer"}}>
                     {p.media_type==="video" ? <video src={p.url+"#t=0.1"} preload="metadata" muted playsInline style={{width:"100%",height:"100%",objectFit:"cover",pointerEvents:"none"}}/> : <img src={p.url} alt="" loading="lazy" decoding="async" style={{width:"100%",height:"100%",objectFit:"cover"}}/>}
-                    {p.media_type==="video"&&<span style={{position:"absolute",right:5,top:5,background:"rgba(0,0,0,0.55)",color:"#fff",borderRadius:6,fontSize:10,padding:"1px 5px"}}>▶</span>}
+                    {p.media_type==="video"&&<span style={{position:"absolute",right:5,top:5,background:"rgba(0,0,0,0.55)",color:"#fff",borderRadius:6,fontSize:10,padding:"1px 5px"}}>▶</span>}{p.media?.length>1&&<span style={{position:"absolute",left:5,top:5,background:"rgba(0,0,0,0.55)",color:"#fff",borderRadius:6,fontSize:10,padding:"1px 5px"}}>▣</span>}
                   </div>))}
               </div>)}
           </div>
@@ -576,7 +605,7 @@ function MyProfilePage({currentUser, onUpdate, onBack, onGoSettings, startTab, f
                   {list.map(p=>(
                     <div key={p.id} onClick={()=>setViewId(p.id)} style={{position:"relative",aspectRatio:"1",background:t.bg3,overflow:"hidden",cursor:"pointer"}}>
                       {p.media_type==="video" ? <video src={p.url+"#t=0.1"} preload="metadata" muted playsInline style={{width:"100%",height:"100%",objectFit:"cover",pointerEvents:"none"}}/> : <img src={p.url} alt="" loading="lazy" decoding="async" style={{width:"100%",height:"100%",objectFit:"cover"}}/>}
-                      {p.media_type==="video"&&<span style={{position:"absolute",right:6,top:6,background:"rgba(0,0,0,0.55)",color:"#fff",borderRadius:6,fontSize:11,padding:"1px 6px"}}>▶</span>}
+                      {p.media_type==="video"&&<span style={{position:"absolute",right:6,top:6,background:"rgba(0,0,0,0.55)",color:"#fff",borderRadius:6,fontSize:11,padding:"1px 6px"}}>▶</span>}{p.media?.length>1&&<span style={{position:"absolute",left:5,top:5,background:"rgba(0,0,0,0.55)",color:"#fff",borderRadius:6,fontSize:10,padding:"1px 5px"}}>▣</span>}
                       {tab!=="posts" && p.user_id!==currentUser.id && <span style={{position:"absolute",left:5,bottom:5,background:"rgba(0,0,0,0.6)",color:"#fff",borderRadius:6,fontSize:10,padding:"1px 6px"}}>@{p.author?.pseudo}</span>}
                     </div>))}
                 </div>;
@@ -684,7 +713,7 @@ function SavedPostsPage({ posts, me, actions, onClose, onOpenProfile, t }) {
               {list.map(p=>(
                 <div key={p.id} onClick={()=>setViewId(p.id)} style={{position:"relative",aspectRatio:"1",background:t.bg3,overflow:"hidden",cursor:"pointer"}}>
                   {p.media_type==="video" ? <video src={p.url+"#t=0.1"} preload="metadata" muted playsInline style={{width:"100%",height:"100%",objectFit:"cover",pointerEvents:"none"}}/> : <img src={p.url} alt="" loading="lazy" decoding="async" style={{width:"100%",height:"100%",objectFit:"cover"}}/>}
-                  {p.media_type==="video"&&<span style={{position:"absolute",right:6,top:6,background:"rgba(0,0,0,0.55)",color:"#fff",borderRadius:6,fontSize:11,padding:"1px 6px"}}>▶</span>}
+                  {p.media_type==="video"&&<span style={{position:"absolute",right:6,top:6,background:"rgba(0,0,0,0.55)",color:"#fff",borderRadius:6,fontSize:11,padding:"1px 6px"}}>▶</span>}{p.media?.length>1&&<span style={{position:"absolute",left:5,top:5,background:"rgba(0,0,0,0.55)",color:"#fff",borderRadius:6,fontSize:10,padding:"1px 5px"}}>▣</span>}
                   <span style={{position:"absolute",left:5,bottom:5,background:"rgba(0,0,0,0.6)",color:"#fff",borderRadius:6,fontSize:10,padding:"1px 6px"}}>@{p.author?.pseudo}</span>
                 </div>))}
             </div>}
@@ -760,7 +789,7 @@ function SettingsPage({isPrivate=false, onTogglePrivate, savedCount=0, onOpenSav
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 23/12-A · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 23/12-B · Fait avec ♥</p>
     </div>
   );
 }
@@ -822,12 +851,12 @@ function useVoiceRecorder() {
   // Démarre l'enregistrement. Renvoie true si le micro est prêt.
   const start = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: AUDIO_HQ });
       streamRef.current = stream;
       // mp4/AAC se lit partout (iPhone compris) ; webm en secours
       const mime = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find(m => window.MediaRecorder?.isTypeSupported?.(m));
       mimeRef.current = mime;
-      const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      const mr = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 128000 });
       chunksRef.current = [];
       mr.ondataavailable = e => { if (e.data.size > 0) chunksRef.current.push(e.data); };
       mr.start();
@@ -1750,57 +1779,81 @@ function ActivityDetail({activity,currentUser,onBack,onAccept,onReject,onSendMes
 // ════════════════════════════════════════════════════════════════════════════════
 // CREATE MODAL
 // ════════════════════════════════════════════════════════════════════════════════
-// ── Recherche de lieu (API Adresse officielle data.gouv.fr — gratuite, sans clé) ──
-function PlaceInput({ value, onText, onPick, onOffline, hasCoords, t }) {
-  const [results, setResults] = useState([]);
-  const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [picked, setPicked] = useState(false);
-
+// ── Recherche de lieux précis : cinémas, restos, bars… (Photon/OpenStreetMap + Overpass, gratuits) ──
+function PlaceCore({ text, suppress, onText, onPick, center, c, autoFocus, placeholder, onOffline }) {
+  const [res, setRes] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [catId, setCatId] = useState(null);
+  const [err, setErr] = useState("");
+  const F = "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif";
   useEffect(() => {
-    if (picked || value.trim().length < 2) { setResults([]); return; }
+    if (catId) return;
+    if (suppress || (text || "").trim().length < 2) { setRes([]); return; }
     const ctrl = new AbortController();
     const id = setTimeout(async () => {
-      setLoading(true);
+      setBusy(true); setErr("");
       try {
-        const r = await fetch(`https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(value.trim())}&limit=6&autocomplete=1`, { signal: ctrl.signal });
-        const j = await r.json();
-        setResults(j.features || []); setOpen(true); onOffline(false);
-      } catch (e) { if (e.name !== "AbortError") { setResults([]); onOffline(true); } }
-      setLoading(false);
-    }, 300);
+        const bias = center || await getPosOnce();
+        setRes(await searchPlaces(text, { bias, signal: ctrl.signal })); onOffline && onOffline(false);
+      } catch (e) { if (e.name !== "AbortError") { setRes([]); onOffline && onOffline(true); } }
+      setBusy(false);
+    }, 320);
     return () => { clearTimeout(id); ctrl.abort(); };
-  }, [value, picked]);
-
-  const choose = (f) => {
-    const p = f.properties;
-    const label = p.type === "municipality" ? `${p.city} ${p.postcode}` : p.label;
-    setPicked(true); setOpen(false); setResults([]);
-    onPick(label, f.geometry.coordinates[1], f.geometry.coordinates[0]);
+  }, [text, suppress, catId]);
+  const runCat = async (cat) => {
+    if (catId === cat.id) { setCatId(null); setRes([]); return; }
+    setCatId(cat.id); setBusy(true); setErr(""); setRes([]);
+    try {
+      const ctr = center || await getPosOnce();
+      if (!ctr) { setErr("Choisis d'abord une ville, ou active la localisation de l'app."); setBusy(false); return; }
+      const list = await nearbyPlaces(cat, ctr);
+      setRes(list); if (!list.length) setErr("Aucun résultat à proximité.");
+    } catch { setErr("Recherche indisponible pour le moment. Tape le nom du lieu."); }
+    setBusy(false);
   };
-
   return (
-    <div style={{position:"relative"}}>
-      <label style={{fontSize:11,color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",letterSpacing:"0.08em",textTransform:"uppercase"}}>Lieu</label>
-      <input value={value} onChange={e=>{ setPicked(false); onText(e.target.value); }} onFocus={()=>results.length&&setOpen(true)}
-        placeholder="Tape une ville, un code postal ou une adresse…"
-        style={{width:"100%",marginTop:6,padding:"10px 14px",borderRadius:10,background:t.input,border:`1px solid ${hasCoords?"#AAEE00":t.border}`,color:t.text,fontSize:14,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",outline:"none",boxSizing:"border-box"}} />
-      <p style={{margin:"6px 2px 0",fontSize:11,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",color:hasCoords?"#AAEE00":t.text3}}>
-        {hasCoords ? "📍 Position confirmée sur la carte" : loading ? "Recherche…" : "Choisis une proposition pour placer le pin au bon endroit"}
-      </p>
-      {open && results.length>0 && (
-        <div style={{position:"absolute",left:0,right:0,top:"100%",marginTop:-18,zIndex:10,background:t.bg2,border:`1px solid ${t.border}`,borderRadius:12,overflow:"hidden",boxShadow:"0 12px 32px rgba(0,0,0,0.45)"}}>
-          {results.map((f,i)=>{
-            const p=f.properties;
-            return (
-              <button key={i} onClick={()=>choose(f)} style={{display:"block",width:"100%",textAlign:"left",padding:"10px 14px",background:"transparent",border:"none",borderBottom:i<results.length-1?`1px solid ${t.border}`:"none",cursor:"pointer"}}>
-                <span style={{display:"block",color:t.text,fontSize:14,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif"}}>📍 {p.type==="municipality"?p.city:p.name}</span>
-                <span style={{display:"block",color:t.text3,fontSize:11,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",marginTop:2}}>{p.postcode} {p.type==="municipality"?"":p.city} · {p.context}</span>
-              </button>
-            );
-          })}
+    <div>
+      <input value={text} autoFocus={autoFocus} onChange={e => { setCatId(null); onText(e.target.value); }} placeholder={placeholder || "Cherche un lieu : cinéma, restaurant, adresse, ville…"}
+        style={{ width: "100%", padding: "11px 14px", borderRadius: 10, background: c.input, border: `1px solid ${c.border}`, color: c.text, fontSize: 15, fontFamily: F, outline: "none", boxSizing: "border-box" }} />
+      <div style={{ display: "flex", gap: 6, overflowX: "auto", padding: "8px 0 4px", WebkitOverflowScrolling: "touch" }} data-noswipe>
+        {PLACE_CATS.map(cat => (
+          <button key={cat.id} type="button" onClick={() => runCat(cat)} style={{ flexShrink: 0, padding: "6px 11px", borderRadius: 16, border: `1px solid ${catId === cat.id ? c.accent : c.border}`, background: catId === cat.id ? c.accent : "transparent", color: catId === cat.id ? "#fff" : c.text, fontFamily: F, fontSize: 13, cursor: "pointer" }}>{cat.icon} {cat.label}</button>
+        ))}
+      </div>
+      {(busy || err) && <p style={{ margin: "4px 2px", fontSize: 12, color: c.text3, fontFamily: F }}>{busy ? "Recherche…" : err}</p>}
+      {res.length > 0 && (
+        <div style={{ marginTop: 6, background: c.bg, border: `1px solid ${c.border}`, borderRadius: 12, overflow: "hidden", maxHeight: 260, overflowY: "auto" }}>
+          {res.map((r, i) => (
+            <button key={i} type="button" onClick={() => { setRes([]); setCatId(null); onPick(r); }} style={{ display: "flex", gap: 10, alignItems: "center", width: "100%", textAlign: "left", padding: "10px 14px", background: "transparent", border: "none", borderBottom: i < res.length - 1 ? `1px solid ${c.border}` : "none", cursor: "pointer" }}>
+              <span style={{ fontSize: 20 }}>{r.icon}</span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", color: c.text, fontSize: 14, fontFamily: F, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</span>
+                <span style={{ display: "block", color: c.text3, fontSize: 11, fontFamily: F, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.sub}</span>
+              </span>
+              {r.dist != null && <span style={{ color: c.text3, fontSize: 11, fontFamily: F, flexShrink: 0 }}>{distLabel(r.dist)}</span>}
+            </button>
+          ))}
         </div>
       )}
+    </div>
+  );
+}
+
+function PlaceInput({ value, onText, onPick, onOffline, hasCoords, lat, lng, t }) {
+  const [picked, setPicked] = useState(false);
+  const F = "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  return (
+    <div>
+      <label style={{ fontSize: 11, color: t.text3, fontFamily: F, letterSpacing: "0.08em", textTransform: "uppercase" }}>Lieu</label>
+      <div style={{ marginTop: 6 }}>
+        <PlaceCore text={value} suppress={picked} c={{ input: t.input, border: hasCoords ? "#AAEE00" : t.border, text: t.text, text3: t.text3, bg: t.bg2, accent: t.accent }}
+          center={lat != null ? { lat, lon: lng } : null} onOffline={onOffline}
+          onText={v => { setPicked(false); onText(v); }}
+          onPick={r => { setPicked(true); onPick(r.label, r.lat, r.lon); }} />
+      </div>
+      <p style={{ margin: "6px 2px 0", fontSize: 11, fontFamily: F, color: hasCoords ? "#AAEE00" : t.text3 }}>
+        {hasCoords ? "📍 Position confirmée sur la carte" : "Choisis une proposition pour placer le pin au bon endroit (ex. un cinéma précis : tape « cinéma » + ta ville, ou touche 🎬)"}
+      </p>
     </div>
   );
 }
@@ -1907,7 +1960,7 @@ function CreateModal({onClose,onSave,currentUser,usedToday,t}) {
             </div>
           </div>
           <div style={{display:"flex",gap:12}}><Field label="Date" type="date" value={form.date} onChange={v=>set("date",v)} t={t} half /><Field label="Heure" type="time" value={form.time} onChange={v=>set("time",v)} t={t} half /></div>
-          <PlaceInput value={form.location} hasCoords={form.lat!=null} t={t}
+          <PlaceInput value={form.location} hasCoords={form.lat!=null} lat={form.lat} lng={form.lng} t={t}
             onText={v=>setForm(f=>({...f,location:v,lat:null,lng:null}))}
             onPick={(label,lat,lng)=>setForm(f=>({...f,location:label,lat,lng}))}
             onOffline={off=>setForm(f=>f.noGeo===off?f:{...f,noGeo:off})} />
@@ -2646,20 +2699,52 @@ const MoreIcon = ({ size=22, color="currentColor" }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill={color}><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
 );
 
+// ── Qualité audio / vidéo ──
+const AUDIO_HQ = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, sampleRate: 48000 };
+// Opus : débit plus élevé, mono, correction d'erreurs activée → voix nettes même avec un réseau moyen
+function tuneOpus(sdp) {
+  if (!sdp) return sdp;
+  const pts = [...sdp.matchAll(/a=rtpmap:(\d+) opus\/48000/gi)].map(m => m[1]);
+  let out = sdp;
+  for (const pt of pts) {
+    out = out.replace(new RegExp(`a=fmtp:${pt} ([^\\r\\n]*)`), (m, params) => {
+      const keep = params.split(";").filter(x => x && !/^(maxaveragebitrate|stereo|sprop-stereo|useinbandfec|usedtx|cbr)=/.test(x.trim()));
+      return `a=fmtp:${pt} ${[...keep, "maxaveragebitrate=96000", "stereo=0", "sprop-stereo=0", "useinbandfec=1", "usedtx=0"].join(";")}`;
+    });
+  }
+  return out;
+}
+async function setLocalTuned(pc, d) {
+  await pc.setLocalDescription({ type: d.type, sdp: tuneOpus(d.sdp) });
+  try {
+    for (const sd of pc.getSenders()) {
+      if (!sd.track) continue;
+      const prm = sd.getParameters(); if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
+      prm.encodings[0].maxBitrate = sd.track.kind === "audio" ? 96000 : 2000000;
+      if (sd.track.kind === "video") prm.degradationPreference = "maintain-framerate";
+      await sd.setParameters(prm);
+    }
+  } catch {}
+}
+
 // Ouvre directement la galerie du téléphone (sans le menu « Photothèque / Prendre une photo / Choisir un fichier »).
 // Renvoie un File, ou null si la galerie directe n'est pas dispo / si la personne annule (dans ce cas sans fallback : cancelled=true).
 let _camPlugin = null;
-async function pickFromGallery() {
+async function pickFromGallery(multiple = false) {
   if (!Capacitor?.isNativePlatform?.()) return { fallback: true };
   try {
     const Cam = _camPlugin || (_camPlugin = registerPlugin("Camera"));
-    const { results } = await Cam.chooseFromGallery({ mediaType: 2, allowMultipleSelection: false, includeMetadata: false, correctOrientation: true, quality: 90 });
-    const r = results?.[0]; if (!r) return { cancelled: true };
-    const src = r.webPath || (r.uri ? Capacitor.convertFileSrc(r.uri) : null); if (!src) return { fallback: true };
-    const blob = await (await fetch(src)).blob();
-    const isVid = r.type === 1 || (blob.type || "").startsWith("video");
-    const ext = isVid ? "mp4" : ((blob.type || "image/jpeg").split("/")[1] || "jpg").replace("jpeg","jpg");
-    return { file: new File([blob], `galerie-${Date.now()}.${ext}`, { type: blob.type || (isVid ? "video/mp4" : "image/jpeg") }) };
+    const { results } = await Cam.chooseFromGallery({ mediaType: 2, allowMultipleSelection: multiple, limit: multiple ? 10 : 1, includeMetadata: false, correctOrientation: true, quality: 90 });
+    if (!results?.length) return { cancelled: true };
+    const files = [];
+    for (const [i, r] of results.entries()) {
+      const src = r.webPath || (r.uri ? Capacitor.convertFileSrc(r.uri) : null); if (!src) return { fallback: true };
+      const blob = await (await fetch(src)).blob();
+      const isVid = r.type === 1 || (blob.type || "").startsWith("video");
+      const ext = isVid ? "mp4" : ((blob.type || "image/jpeg").split("/")[1] || "jpg").replace("jpeg","jpg");
+      files.push(new File([blob], `galerie-${Date.now()}-${i}.${ext}`, { type: blob.type || (isVid ? "video/mp4" : "image/jpeg") }));
+    }
+    return { file: files[0], files };
   } catch (e) {
     const msg = String(e?.message || e || "");
     if (/cancel|annul|dismiss|no image/i.test(msg)) return { cancelled: true };
@@ -2708,7 +2793,8 @@ const STORY_ANIMS = {
   wave: "gzWave 1s ease-in-out infinite", pop: "gzPop 1.6s ease-in-out infinite",
 };
 const ANIM_ORDER = [null, "pulse", "bounce", "beat", "spin", "shake", "float", "wave", "pop"];
-const ANIM_EMOJIS = [["🔥","pulse"],["❤️","beat"],["💃","bounce"],["🕺","bounce"],["🎉","pop"],["⭐","spin"],["😂","shake"],["👀","shake"],["🎈","float"],["🚀","float"],["✨","pop"],["💯","pulse"],["🍻","shake"],["👋","wave"],["🦄","float"],["🌈","pulse"],["🥳","bounce"],["😍","beat"],["🎶","float"],["⚽","bounce"]];
+const _AN = ["pulse","beat","bounce","spin","shake","float","wave","pop"];
+const ANIM_EMOJIS = ("🔥💃🕺🎉⭐😂👀🎈🚀✨💯🍻👋🦄🌈🥳😍🎶⚽❤️💖💘💝😎🤩🥰😘😜🤪😭🥹😱🤯🤣😈👻💀🤡👽🤖💩🙌👏🙏💪🤝✌️🤞🫶👍👎🤘🤙👊💥💫🌟⚡❄️☀️🌙🌊🌸🌹🌻🍀🍕🍔🍟🌮🍣🍩🍦🍰🍺🍷🥂🍾☕🎂🎁🎊🎵🎸🎤🎧🎮🏆🥇🏀🏈🎾🏐🏓🎯🎳🚗🏎️✈️🚁⛵🏖️🏝️🗽🎡🎢🎬📸💎👑💸💰📱💡🔔🐶🐱🦁🐯🐼🐨🐸🦋🐝🐬🦈🦖🐉🦜🐧🦆🦄🐙🦀🍓🍉🍒🥑🍍🥥").match(/\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/gu).filter((e, i, a) => a.indexOf(e) === i).map((e, i) => [e, _AN[i % _AN.length]]);
 const STORY_CSS = `@keyframes gzPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.2)}}
 @keyframes gzBeat{0%,40%,100%{transform:scale(1)}15%{transform:scale(1.25)}30%{transform:scale(1.05)}}
 @keyframes gzBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-14%)}}
@@ -2863,7 +2949,7 @@ function StoryCamera({ onClose, onFile, onTextStory }) {
     if (!navigator.mediaDevices?.getUserMedia) { setErr("no-camera"); return; }
     const video = { facingMode: { ideal: m }, width: { ideal: 1080 }, height: { ideal: 1920 } };
     let s = null;
-    try { s = await navigator.mediaDevices.getUserMedia({ video, audio: true }); }
+    try { s = await navigator.mediaDevices.getUserMedia({ video, audio: AUDIO_HQ }); }
     catch { try { s = await navigator.mediaDevices.getUserMedia({ video }); } catch (e) { setErr(e?.name || "denied"); return; } }
     if (!alive.current) { s.getTracks().forEach(tr => tr.stop()); return; }
     stream.current = s; setErr(null);
@@ -2917,7 +3003,7 @@ function StoryCamera({ onClose, onFile, onTextStory }) {
       const out = document.createElement("canvas"); out.width = W; out.height = H; const octx = out.getContext("2d");
       const cs = out.captureStream(30);
       const type = ["video/mp4", "video/webm;codecs=vp9", "video/webm"].find(x => MediaRecorder.isTypeSupported?.(x));
-      const rec = new MediaRecorder(cs, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 2500000 });
+      const rec = new MediaRecorder(cs, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 2500000, audioBitsPerSecond: 192000 });
       const parts = []; rec.ondataavailable = e => { if (e.data?.size) parts.push(e.data); };
       const done = new Promise(res => { rec.onstop = res; });
       const idx = []; for (let k = 0; k < 3; k++) { for (let i = 0; i < 10; i++) idx.push(i); for (let i = 8; i >= 1; i--) idx.push(i); }
@@ -2934,7 +3020,7 @@ function StoryCamera({ onClose, onFile, onTextStory }) {
   const startRec = () => {
     const s = stream.current; if (!s || !window.MediaRecorder) return;
     const type = ["video/mp4", "video/webm;codecs=vp9,opus", "video/webm"].find(x => MediaRecorder.isTypeSupported?.(x));
-    let r; try { r = new MediaRecorder(s, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 3000000 }); } catch { return; }
+    let r; try { r = new MediaRecorder(s, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 3000000, audioBitsPerSecond: 192000 }); } catch { return; }
     chunks.current = []; recStart.current = Date.now();
     r.ondataavailable = e => { if (e.data?.size) chunks.current.push(e.data); };
     r.onstop = () => {
@@ -3109,6 +3195,8 @@ function StoryEditor({ file, me, onCancel, onPublish, t, textStart, bgMode, frie
     if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) cycleFilter(dx < 0 ? 1 : -1);
   };
 
+  const [placeQ, setPlaceQ] = useState("");
+  const [emAnim, setEmAnim] = useState(null), [emCat, setEmCat] = useState("smileys"), [emText, setEmText] = useState("");
   const addEmoji = (em, anim) => { const id = uid(); setItems(a => [...a, { id, kind: "emoji", text: em, x: 0.5, y: 0.5, size: 18, anim: anim || null }]); setSel(id); setSheet(null); };
   const addPill = (text) => { const id = uid(); setItems(a => [...a, { id, kind: "text", pill: true, text, x: 0.5, y: 0.5, size: 6 }]); setSel(id); setSheet(null); };
   const saveText = () => {
@@ -3276,14 +3364,26 @@ function StoryEditor({ file, me, onCancel, onPublish, t, textStart, bgMode, frie
       {/* stickers : emojis / animés / infos */}
       {sheet === "stickers" && (
         <div onClick={() => setSheet(null)} style={sheetWrap}>
-          <div onClick={e => e.stopPropagation()} style={sheetBox("58%")}>
+          <div onClick={e => e.stopPropagation()} style={sheetBox("70%")}>
             <div style={{ width: 40, height: 4, borderRadius: 2, background: "rgba(255,255,255,0.3)", margin: "0 auto 12px" }} />
             <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
               {[["emoji", "Emojis"], ["anim", "Animés"], ["info", "Infos"]].map(([k, n]) => <button key={k} onClick={() => setStab(k)} style={chip(stab === k)}>{n}</button>)}
             </div>
             <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
-              {stab === "emoji" && <div style={{ display: "grid", gridTemplateColumns: "repeat(8, 1fr)", gap: 6 }}>
-                {STORY_EMOJIS.map(em => <button key={em} onClick={() => addEmoji(em)} style={{ background: "none", border: "none", fontSize: 28, cursor: "pointer", padding: 4 }}>{em}</button>)}
+              {stab === "emoji" && <div>
+                <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 8 }} data-noswipe>
+                  {[[null, "Fixe"], ["pulse", "Pulse"], ["bounce", "Rebond"], ["beat", "Cœur"], ["spin", "Tourne"], ["shake", "Secoue"], ["float", "Flotte"], ["wave", "Vague"], ["pop", "Pop"]].map(([k, n]) => <button key={n} onClick={() => setEmAnim(k)} style={{ ...chip(emAnim === k), flexShrink: 0, fontSize: 12, padding: "5px 11px" }}>{n}</button>)}
+                </div>
+                <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+                  <input value={emText} onChange={e => setEmText(e.target.value.slice(0, 12))} placeholder="Ou tape avec le clavier emoji 😀" style={{ flex: 1, minWidth: 0, padding: "9px 12px", borderRadius: 10, border: "none", background: "rgba(255,255,255,0.1)", color: "#fff", fontSize: 16, outline: "none", fontFamily: "inherit" }} />
+                  {emText.trim() && <button onClick={() => { addEmoji(emText.trim(), emAnim); setEmText(""); }} style={{ ...chip(true), padding: "0 16px" }}>Ajouter</button>}
+                </div>
+                <div style={{ display: "flex", gap: 4, overflowX: "auto", paddingBottom: 6 }} data-noswipe>
+                  {EMOJI_CATS.map(cat => <button key={cat.id} onClick={() => setEmCat(cat.id)} style={{ flexShrink: 0, background: emCat === cat.id ? "rgba(255,255,255,0.22)" : "none", border: "none", borderRadius: 10, fontSize: 22, padding: "4px 9px", cursor: "pointer" }}>{cat.icon}</button>)}
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(8, 1fr)", gap: 2 }}>
+                  {(EMOJI_CATS.find(c => c.id === emCat) || EMOJI_CATS[0]).list.map(em => <button key={em} onClick={() => addEmoji(em, emAnim)} style={{ background: "none", border: "none", fontSize: 28, cursor: "pointer", padding: 4 }}>{em}</button>)}
+                </div>
               </div>}
               {stab === "anim" && <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
                 {ANIM_EMOJIS.map(([em, an]) => <button key={em} onClick={() => addEmoji(em, an)} style={{ background: "rgba(255,255,255,0.07)", border: "none", borderRadius: 14, height: 72, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 34 }}><span style={{ display: "inline-block", animation: STORY_ANIMS[an] }}>{em}</span></button>)}
@@ -3292,7 +3392,7 @@ function StoryEditor({ file, me, onCancel, onPublish, t, textStart, bgMode, frie
                 {[
                   ["🕒 " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }), () => addPill("🕒 " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }))],
                   [new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }).toUpperCase(), () => addPill(new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }).toUpperCase())],
-                  ["📍 Lieu", () => { setSheet(null); setEd({ text: "📍 ", color: "#000", bg: false, pill: true }); }],
+                  ["📍 Lieu", () => { setPlaceQ(""); setSheet("place"); }],
                   ["@ Mention", () => { setSheet(null); setEd({ text: "@", color: "#000", bg: false, pill: true }); }],
                   ["# Hashtag", () => { setSheet(null); setEd({ text: "#", color: "#000", bg: false, pill: true }); }],
                   ["🟢 DISPO", () => addPill("🟢 DISPO")],
@@ -3301,6 +3401,19 @@ function StoryEditor({ file, me, onCancel, onPublish, t, textStart, bgMode, frie
                   ["🔗 Lien", () => { setSheet(null); setForm({ type: "link", url: "", label: "" }); }],
                 ].map(([label, fn]) => <button key={label} onClick={fn} style={{ background: "#fff", color: "#000", border: "none", borderRadius: 14, padding: "13px 16px", fontSize: 16, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>{label}</button>)}
               </div>}
+            </div>
+          </div>
+        </div>
+      )}
+      {/* lieu : recherche avec suggestions */}
+      {sheet === "place" && (
+        <div onClick={() => setSheet(null)} style={sheetWrap}>
+          <div onClick={e => e.stopPropagation()} style={sheetBox("78%")}>
+            <div style={{ width: 40, height: 4, borderRadius: 2, background: "rgba(255,255,255,0.3)", margin: "0 auto 12px" }} />
+            <div style={{ textAlign: "center", fontWeight: 700, fontSize: 16, marginBottom: 10 }}>Ajouter un lieu</div>
+            <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
+              <PlaceCore text={placeQ} onText={setPlaceQ} autoFocus c={{ input: "rgba(255,255,255,0.1)", border: "rgba(255,255,255,0.18)", text: "#fff", text3: "#a8a8a8", bg: "rgba(255,255,255,0.06)", accent: "#E8008A" }}
+                onPick={r => addPill("📍 " + r.name)} />
             </div>
           </div>
         </div>
@@ -3542,7 +3655,9 @@ function StoriesBar({ me, stories, onOpenCamera, onOpen, t }) {
 }
 
 function PostComposer({ me, activities, onClose, onSubmit, t }) {
-  const [file, setFile] = useState(null);
+  const [files, setFiles] = useState([]);
+  const [cur, setCur] = useState(0);
+  const file = files[cur] || files[0] || null;
   const prev = useMemoPhoto(file);
   const [cat, setCat] = useState("Nature");
   const [actId, setActId] = useState("");
@@ -3551,9 +3666,11 @@ function PostComposer({ me, activities, onClose, onSubmit, t }) {
   const fileRef = useRef(null);
   const isVid = (file?.type || "").startsWith("video");
   const mine = activities.filter(a => a.creator?.id === me.id || a.accepted?.some(u=>u.id===me.id));
-  const pickFile = e => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const err = checkMedia(f); if (err) { alert(err); return; } setFile(f); };
+  const addFiles = (list) => { const ok = []; for (const f of list) { const err = checkMedia(f); if (err) { alert(err); continue; } ok.push(f); } if (ok.length) setFiles(a => [...a, ...ok].slice(0, 10)); };
+  const pickFile = e => { const l = [...(e.target.files || [])]; e.target.value = ""; if (l.length) addFiles(l); };
+  const choose = async () => { const r = await pickFromGallery(true); if (r.files) addFiles(r.files); else if (r.file) addFiles([r.file]); else if (r.fallback) fileRef.current?.click(); };
   const pickAct = id => { setActId(id); const a = activities.find(x=>x.id===id); if (a?.category && CATEGORIES.includes(a.category)) setCat(a.category); };
-  const go = async () => { setBusy(true); const ok = await onSubmit({ file, category: cat, caption: caption.trim(), activityId: actId || null }); setBusy(false); if (ok) onClose(); };
+  const go = async () => { setBusy(true); const ok = await onSubmit({ files, category: cat, caption: caption.trim(), activityId: actId || null }); setBusy(false); if (ok) onClose(); };
   const lbl = {fontSize:11,color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",letterSpacing:"0.08em",textTransform:"uppercase"};
   return (
     <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.65)",backdropFilter:"blur(6px)",zIndex:250,display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
@@ -3562,14 +3679,21 @@ function PostComposer({ me, activities, onClose, onSubmit, t }) {
           <h2 style={{margin:0,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:22,color:t.text}}>Partager un souvenir</h2>
           <button onClick={onClose} style={{background:"none",border:"none",color:t.text3,fontSize:22,cursor:"pointer"}}>✕</button>
         </div>
-        <input ref={fileRef} type="file" accept="image/*,video/*" onChange={pickFile} style={{display:"none"}} />
+        <input ref={fileRef} type="file" accept="image/*,video/*" multiple onChange={pickFile} style={{display:"none"}} />
         {prev ? (
-          <div style={{position:"relative",marginBottom:14}}>
-            {isVid ? <video src={prev} controls playsInline style={{width:"100%",maxHeight:260,borderRadius:12,background:"#000"}}/> : <img src={prev} alt="" style={{width:"100%",maxHeight:260,objectFit:"cover",borderRadius:12}}/>}
-            <button onClick={()=>setFile(null)} style={{position:"absolute",top:8,right:8,background:"rgba(0,0,0,0.6)",color:"#fff",border:"none",borderRadius:"50%",width:28,height:28,cursor:"pointer"}}>✕</button>
+          <div style={{marginBottom:14}}>
+            <div style={{position:"relative"}}>
+              {isVid ? <video key={prev} src={prev} controls playsInline style={{width:"100%",maxHeight:260,borderRadius:12,background:"#000"}}/> : <img src={prev} alt="" style={{width:"100%",maxHeight:260,objectFit:"cover",borderRadius:12}}/>}
+              {files.length>1 && <div style={{position:"absolute",top:8,left:8,background:"rgba(0,0,0,0.6)",color:"#fff",borderRadius:12,fontSize:12,padding:"3px 9px"}}>{cur+1}/{files.length}</div>}
+            </div>
+            <div style={{display:"flex",gap:8,marginTop:8,overflowX:"auto"}} data-noswipe>
+              {files.map((f,i)=><Thumb key={i} f={f} on={i===cur} onClick={()=>setCur(i)} onRemove={()=>{ setFiles(a=>a.filter((_,k)=>k!==i)); setCur(c=>Math.max(0,Math.min(c, files.length-2))); }} t={t}/>)}
+              {files.length<10 && <button onClick={choose} style={{flexShrink:0,width:64,height:64,borderRadius:10,border:`1px dashed ${t.accent}`,background:"none",color:t.accent,fontSize:26,cursor:"pointer"}}>＋</button>}
+            </div>
+            <p style={{margin:"6px 2px 0",fontSize:11,color:t.text3}}>Tu peux ajouter jusqu'à 10 photos ou vidéos : elles se feuillettent en glissant.</p>
           </div>
         ) : (
-          <button onClick={async()=>{ const r = await pickFromGallery(); if (r.file) { const err = checkMedia(r.file); if (err) alert(err); else setFile(r.file); } else if (r.fallback) fileRef.current?.click(); }} style={{width:"100%",padding:"28px 10px",borderRadius:12,border:`1px dashed ${t.accent}`,background:"transparent",color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:13,cursor:"pointer",marginBottom:14}}>📷 Choisir une photo ou une vidéo</button>
+          <button onClick={choose} style={{width:"100%",padding:"28px 10px",borderRadius:12,border:`1px dashed ${t.accent}`,background:t.accentBg,color:t.accent,fontSize:15,cursor:"pointer",marginBottom:14}}>📷 Choisir des photos ou vidéos</button>
         )}
         <label style={lbl}>Sortie concernée (facultatif)</label>
         <select value={actId} onChange={e=>pickAct(e.target.value)} style={{width:"100%",margin:"6px 0 14px",padding:"10px 12px",borderRadius:10,background:t.input,border:`1px solid ${t.border}`,color:t.text,fontSize:14,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif"}}>
@@ -3584,8 +3708,20 @@ function PostComposer({ me, activities, onClose, onSubmit, t }) {
         </div>
         <label style={lbl}>Légende (facultatif)</label>
         <textarea value={caption} onChange={e=>setCaption(e.target.value.slice(0,300))} rows={2} placeholder="Raconte ce moment…" style={{width:"100%",margin:"6px 0 16px",padding:"10px 14px",borderRadius:10,background:t.input,border:`1px solid ${t.border}`,color:t.text,fontSize:14,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",outline:"none",resize:"vertical",boxSizing:"border-box"}} />
-        <Btn accent disabled={!file||busy} onClick={go} t={t} style={{width:"100%",padding:"14px"}}>{busy?"ENVOI…":"PUBLIER"}</Btn>
+        <Btn accent disabled={!files.length||busy} onClick={go} t={t} style={{width:"100%",padding:"14px"}}>{busy?"ENVOI…":"PUBLIER"}</Btn>
       </div>
+    </div>
+  );
+}
+
+function Thumb({ f, on, onClick, onRemove, t }) {
+  const u = useMemoPhoto(f), vid = (f.type || "").startsWith("video");
+  return (
+    <div style={{position:"relative",flexShrink:0,width:64,height:64,borderRadius:10,overflow:"hidden",border:`2px solid ${on?t.accent:"transparent"}`}}>
+      <div onClick={onClick} style={{width:"100%",height:"100%",cursor:"pointer",background:"#000"}}>
+        {vid ? <video src={u+"#t=0.1"} muted playsInline preload="metadata" style={{width:"100%",height:"100%",objectFit:"cover",pointerEvents:"none"}}/> : <img src={u} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/>}
+      </div>
+      <button onClick={onRemove} style={{position:"absolute",top:2,right:2,width:18,height:18,borderRadius:"50%",border:"none",background:"rgba(0,0,0,0.7)",color:"#fff",fontSize:10,cursor:"pointer",padding:0}}>✕</button>
     </div>
   );
 }
@@ -3662,7 +3798,7 @@ function PostViewer({ post, me, onClose, onOpenProfile, onDelete, actions, t }) 
           </div>
           <button onClick={onClose} style={{background:"none",border:"none",color:t.text3,fontSize:20,cursor:"pointer"}}>✕</button>
         </div>
-        {post.media_type === "video"
+        {postMedia(post).length > 1 ? <div style={{width:"100%",height:"54vh"}}><MultiMedia media={postMedia(post)} fit="contain" muted={false} /></div> : post.media_type === "video"
           ? <video src={post.url} controls playsInline style={{width:"100%",maxHeight:"54vh",background:"#000"}} />
           : <img src={post.url} alt="" onDoubleClick={()=>{ if (!liked) actions.like(post); }} style={{width:"100%",maxHeight:"54vh",objectFit:"contain",background:"#000",display:"block"}} />}
         <div style={{padding:"8px 14px 16px"}}>
@@ -3707,14 +3843,18 @@ const FeedItem = React.memo(function FeedItem({ p, me, actions, onOpenComments, 
   const [burst, setBurst] = useState(false);
   const [more, setMore] = useState(false);
   const [full, setFull] = useState(false);
+  const [inView, setInView] = useState(false);
+  const media = postMedia(p), multi = media.length > 1;
   const liked = !!p.likes?.some(l => l.user_id === me.id);
   const reposted = !!p.reposts?.some(l => l.user_id === me.id);
   const saved = !!p.saves?.some(l => l.user_id === me.id);
   useEffect(() => {
     const el = ref.current; if (!el || !("IntersectionObserver" in window)) return;
     const io = new IntersectionObserver(([e]) => {
+      const on = e.isIntersecting && e.intersectionRatio > 0.6;
+      setInView(on);
       const v = vref.current; if (!v) return;
-      if (e.isIntersecting && e.intersectionRatio > 0.6) { v.play().catch(() => {}); } else { v.pause(); }
+      if (on) { v.play().catch(() => {}); } else { v.pause(); }
     }, { threshold: [0, 0.6, 1] });
     io.observe(el); return () => io.disconnect();
   }, []);
@@ -3745,11 +3885,11 @@ const FeedItem = React.memo(function FeedItem({ p, me, actions, onOpenComments, 
         </div>
       )}
       <div onClick={tap} style={{ position: "relative", background: "#000", borderRadius: 4, overflow: "hidden", aspectRatio: "4 / 5", maxHeight: "72vh", width: "100%" }}>
-        {p.media_type === "video"
+        {multi ? <MultiMedia media={media} active={inView} muted={muted} onToggleMute={() => setMuted(m => !m)} /> : p.media_type === "video"
           ? <video ref={vref} src={p.url} loop muted={muted} playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "cover", background: "#000" }} />
           : <img src={p.url} alt="" loading="lazy" decoding="async" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />}
         {burst && <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", animation: "slideUp .4s ease" }}><HeartIcon size={96} filled color="#fff" /></div>}
-        {p.media_type === "video" && <button onClick={e => { e.stopPropagation(); setMuted(m => !m); }} aria-label="Son" style={{ position: "absolute", right: 10, bottom: 10, width: 30, height: 30, borderRadius: "50%", border: "none", background: "rgba(0,0,0,0.6)", color: "#fff", fontSize: 14, cursor: "pointer" }}>{muted ? "🔇" : "🔊"}</button>}
+        {!multi && p.media_type === "video" && <button onClick={e => { e.stopPropagation(); setMuted(m => !m); }} aria-label="Son" style={{ position: "absolute", right: 10, bottom: 10, width: 30, height: 30, borderRadius: "50%", border: "none", background: "rgba(0,0,0,0.6)", color: "#fff", fontSize: 14, cursor: "pointer" }}>{muted ? "🔇" : "🔊"}</button>}
       </div>
       <div style={{ display: "flex", alignItems: "center", padding: "6px 0 0" }}>
         <button style={ib} onClick={() => actions.like(p)} aria-label="J'aime"><HeartIcon size={26} filled={liked} color={t.text} /></button>
@@ -3800,7 +3940,7 @@ function GalleryPage({ me, posts, stories, activities, friendIds, friendUsers, a
       {p.media_type === "video"
         ? <video src={p.url + "#t=0.1"} preload="metadata" muted playsInline style={{width:"100%",height:"100%",objectFit:"cover",pointerEvents:"none"}} />
         : <img src={p.url} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover"}} />}
-      {p.media_type === "video" && <span style={{position:"absolute",right:6,top:6,background:"rgba(0,0,0,0.55)",color:"#fff",borderRadius:6,fontSize:11,padding:"1px 6px"}}>▶</span>}
+      {p.media_type === "video" && <span style={{position:"absolute",right:6,top:6,background:"rgba(0,0,0,0.55)",color:"#fff",borderRadius:6,fontSize:11,padding:"1px 6px"}}>▶</span>}{p.media?.length>1&&<span style={{position:"absolute",left:5,top:5,background:"rgba(0,0,0,0.55)",color:"#fff",borderRadius:6,fontSize:10,padding:"1px 5px"}}>▣</span>}
       {(p.likes?.length>0) && <span style={{position:"absolute",left:6,bottom:6,background:"rgba(0,0,0,0.55)",color:"#fff",borderRadius:6,fontSize:11,padding:"1px 6px"}}>❤ {p.likes.length}</span>}
     </div>
   );
@@ -4013,7 +4153,7 @@ function useCalls(meId, isFriend, findUser, findGroup, t) {
   }, []);
 
   const getMedia = async (video) => {
-    try { return await navigator.mediaDevices.getUserMedia({ audio: true, video: video ? { facingMode: "user" } : false }); }
+    try { return await navigator.mediaDevices.getUserMedia({ audio: AUDIO_HQ, video: video ? { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } : false }); }
     catch { alert(video ? "Impossible d'accéder à la caméra ou au micro. Vérifie les autorisations." : "Impossible d'accéder au micro. Vérifie les autorisations."); return null; }
   };
 
@@ -4144,7 +4284,7 @@ function useCalls(meId, isFriend, findUser, findGroup, t) {
       const pc = makeGPc(p.from);
       if (!p.reply && first) send(p.from, { type: "ghello", callId: gc.callId, reply: true });
       if (first && meId < p.from) {                 // une seule des deux personnes envoie l'offre
-        const off = await pc.createOffer(); await pc.setLocalDescription(off);
+        const off = await pc.createOffer(); await setLocalTuned(pc, off);
         send(p.from, { type: "goffer", callId: gc.callId, sdp: pc.localDescription });
       }
       return;
@@ -4153,7 +4293,7 @@ function useCalls(meId, isFriend, findUser, findGroup, t) {
       const pc = makeGPc(p.from);
       await pc.setRemoteDescription(p.sdp);
       for (const c of r.gice[p.from] || []) { try { await pc.addIceCandidate(c); } catch {} } r.gice[p.from] = [];
-      const ans = await pc.createAnswer(); await pc.setLocalDescription(ans);
+      const ans = await pc.createAnswer(); await setLocalTuned(pc, ans);
       send(p.from, { type: "ganswer", callId: gc.callId, sdp: pc.localDescription });
       return;
     }
@@ -4225,14 +4365,14 @@ function useCalls(meId, isFriend, findUser, findGroup, t) {
       r.timers.forEach(clearTimeout); r.timers = []; stopRing();
       setCall({ ...c, status: "connecting" });
       const pc = makePc(c.peer.id);
-      const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
+      const offer = await pc.createOffer(); await setLocalTuned(pc, offer);
       send(c.peer.id, { type: "offer", callId: r.callId, sdp: pc.localDescription });
       return;
     }
     if (p.type === "offer" && c.incoming) {
       const pc = makePc(c.peer.id);
       await pc.setRemoteDescription(p.sdp); await flushIce();
-      const ans = await pc.createAnswer(); await pc.setLocalDescription(ans);
+      const ans = await pc.createAnswer(); await setLocalTuned(pc, ans);
       send(c.peer.id, { type: "answer", callId: r.callId, sdp: pc.localDescription });
       return;
     }

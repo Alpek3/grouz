@@ -252,23 +252,36 @@ export const listPosts = async () => {
   let res = await q(POST_SEL + ", reposts:post_reposts(user_id), saves:post_saves(user_id)");
   if (res.error) res = await q(POST_SEL);   // tant que la migration « republier / enregistrer » n'est pas passée
   const rows = ok(res);
-  return rows.map(p => ({ ...p, reposts: p.reposts || [], saves: p.saves || [], url: pubUrl("posts", p.media_path) }));
+  return rows.map(p => {
+    const url = pubUrl("posts", p.media_path);
+    const extra = Array.isArray(p.extra_media) ? p.extra_media : [];
+    return { ...p, reposts: p.reposts || [], saves: p.saves || [], url, media: [{ url, type: p.media_type }, ...extra.map(m => ({ url: pubUrl("posts", m.path), type: m.type }))] };
+  });
 };
 export const repostPost = (postId, userId) => supabase.from("post_reposts").insert({ post_id: postId, user_id: userId }).then(ok);
 export const unrepostPost = (postId, userId) => supabase.from("post_reposts").delete().eq("post_id", postId).eq("user_id", userId).then(ok);
 export const savePost = (postId, userId) => supabase.from("post_saves").insert({ post_id: postId, user_id: userId }).then(ok);
 export const unsavePost = (postId, userId) => supabase.from("post_saves").delete().eq("post_id", postId).eq("user_id", userId).then(ok);
 
-export async function createPost(userId, { file, category, caption, activityId }) {
-  const media_type = kindOf(file);
-  const media_path = `${userId}/${Date.now()}.${fileExt(file, media_type)}`;
-  ok(await supabase.storage.from("posts").upload(media_path, file, { contentType: file.type || undefined }));
-  return supabase.from("posts").insert({ user_id: userId, category, caption: caption || null, activity_id: activityId || null, media_path, media_type }).then(ok);
+export async function createPost(userId, { file, files, category, caption, activityId }) {
+  const list = (files && files.length ? files : [file]).filter(Boolean);
+  const up = [];
+  for (const f of list) {
+    const type = kindOf(f);
+    const path = `${userId}/${Date.now()}-${up.length}.${fileExt(f, type)}`;
+    ok(await supabase.storage.from("posts").upload(path, f, { contentType: f.type || undefined }));
+    up.push({ path, type });
+  }
+  const row = { user_id: userId, category, caption: caption || null, activity_id: activityId || null, media_path: up[0].path, media_type: up[0].type };
+  if (up.length > 1) row.extra_media = up.slice(1);
+  const res = await supabase.from("posts").insert(row);
+  if (res.error && up.length > 1 && /extra_media/i.test(res.error.message || "")) throw new Error("Pour publier plusieurs photos, exécute d'abord la migration « migration_multi_media.sql » dans Supabase.");
+  return ok(res);
 }
 
 export async function deletePost(post) {
   ok(await supabase.from("posts").delete().eq("id", post.id));
-  try { await supabase.storage.from("posts").remove([post.media_path]); } catch {}
+  try { await supabase.storage.from("posts").remove([post.media_path, ...((post.extra_media || []).map(m => m.path))]); } catch {}
 }
 
 // ── STORIES (24 h) ──────────────────────────────────────────────
