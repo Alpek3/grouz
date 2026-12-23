@@ -29,8 +29,25 @@ const LS = {
 
 // ─── THEME ───────────────────────────────────────────────────────────────────
 // Logo colors: hot pink #E8008A, lime green #AAEE00, gold #D4AF37
+// ── Liquid Glass : panneaux en verre dépoli ──
+let _glass = true;
+const setGlassOn = v => { _glass = v; };
+const GLASS_FALLBACK = t => ({ background: t.bg2, border: `1px solid ${t.border}` });
+function GL(t, kind = "card") {
+  if (!_glass) return GLASS_FALLBACK(t);
+  const d = !!t.dark, edge = d ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.9)";
+  if (kind === "bar") return { background: d ? "rgba(28,22,40,0.55)" : "rgba(255,255,255,0.62)", backdropFilter: "blur(22px) saturate(180%)", WebkitBackdropFilter: "blur(22px) saturate(180%)", border: `1px solid ${edge}`, boxShadow: d ? "0 8px 30px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.12)" : "0 8px 30px rgba(60,20,90,0.16), inset 0 1px 0 rgba(255,255,255,0.95)" };
+  if (kind === "sheet") return { background: d ? "rgba(30,23,44,0.74)" : "rgba(255,255,255,0.78)", backdropFilter: "blur(26px) saturate(170%)", WebkitBackdropFilter: "blur(26px) saturate(170%)", border: `1px solid ${edge}`, boxShadow: d ? "0 14px 44px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.12)" : "0 14px 44px rgba(60,20,90,0.2), inset 0 1px 0 rgba(255,255,255,0.95)" };
+  // « card » : aspect verre sans flou (léger pour les listes)
+  return { background: d ? "linear-gradient(145deg, rgba(255,255,255,0.10), rgba(255,255,255,0.035))" : "linear-gradient(145deg, rgba(255,255,255,0.88), rgba(255,255,255,0.58))", border: `1px solid ${d ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.9)"}`, boxShadow: d ? "0 4px 18px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.1)" : "0 4px 18px rgba(60,20,90,0.08), inset 0 1px 0 rgba(255,255,255,0.95)" };
+}
+const GLASS_AMBIENT = t => !_glass ? {} : { backgroundImage: t.dark
+  ? "radial-gradient(60% 40% at 8% 6%, rgba(232,0,138,0.22), transparent 70%), radial-gradient(55% 40% at 95% 45%, rgba(123,0,200,0.22), transparent 70%), radial-gradient(60% 40% at 15% 100%, rgba(40,120,255,0.14), transparent 70%)"
+  : "radial-gradient(60% 40% at 8% 6%, rgba(232,0,138,0.16), transparent 70%), radial-gradient(55% 40% at 95% 45%, rgba(123,0,200,0.14), transparent 70%), radial-gradient(60% 40% at 15% 100%, rgba(80,160,255,0.16), transparent 70%)", backgroundAttachment: "fixed" };
+
 function buildTheme(dark) {
   return dark ? {
+    dark:true,
     bg:"#0D0A12",
     bg2:"#161020",
     bg3:"#1E1630",
@@ -51,6 +68,7 @@ function buildTheme(dark) {
     gradient:"linear-gradient(135deg,#E8008A 0%,#7B00C8 50%,#AAEE00 100%)",
     gradientSubtle:"linear-gradient(135deg,#E8008A18 0%,#7B00C828 50%,#AAEE0018 100%)",
   } : {
+    dark:false,
     bg:"#F7F0FF",
     bg2:"#FFFFFF",
     bg3:"#EDE5FF",
@@ -247,7 +265,7 @@ function AuthScreen({onAuth,t}) {
     <div style={{minHeight:"100dvh",background:t.bg,display:"flex",alignItems:"center",justifyContent:"center",padding:20,position:"relative",overflow:"hidden"}}>
       {forgot && (
         <div onClick={()=>setForgot(false)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.7)",backdropFilter:"blur(6px)",zIndex:50,display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
-          <div onClick={e=>e.stopPropagation()} style={{background:t.bg2,border:`1px solid ${t.border}`,borderRadius:20,width:"100%",maxWidth:380,padding:26}}>
+          <div onClick={e=>e.stopPropagation()} style={{...GL(t,"sheet"),borderRadius:20,width:"100%",maxWidth:380,padding:26}}>
             <h2 style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:22,color:t.text,margin:"0 0 8px"}}>Mot de passe oublié</h2>
             <p style={{color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:13,lineHeight:1.5,margin:"0 0 16px"}}>Entre ton adresse email, on t'envoie un lien pour choisir un nouveau mot de passe.</p>
             <Field label="Email" value={form.email} onChange={v=>set("email",v)} type="email" placeholder="toi@mail.com" t={t} />
@@ -273,7 +291,7 @@ function AuthScreen({onAuth,t}) {
           <p style={{color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:11,letterSpacing:"0.12em"}}>ORGANISEZ • RENCONTREZ • VIBREZ</p>
         </div>
 
-        <div style={{background:t.bg2,border:`1px solid ${t.border}`,borderRadius:24,padding:28,boxShadow:`0 20px 60px rgba(232,0,138,0.12)`}}>
+        <div style={{...GL(t,"sheet"),borderRadius:24,padding:28,boxShadow:`0 20px 60px rgba(232,0,138,0.12)`}}>
           <div style={{display:"flex",gap:4,background:t.bg3,borderRadius:12,padding:4,marginBottom:24}}>
             {["login","register"].map(tab_=>(<button key={tab_} onClick={()=>{setTab(tab_);setErr("");}} style={{flex:1,padding:"10px",borderRadius:10,background:tab===tab_?t.accent:"transparent",border:"none",color:tab===tab_?"#fff":t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12,cursor:"pointer",fontWeight:700,letterSpacing:"0.05em",transition:"all 0.2s"}}>{tab_==="login"?"CONNEXION":"INSCRIPTION"}</button>))}
           </div>
@@ -329,7 +347,7 @@ function PasswordForm({ onDone, onCancel, t }) {
   };
   return (
     <div style={{position:"fixed",inset:0,background:t.bg,zIndex:330,display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
-      <div style={{background:t.bg2,border:`1px solid ${t.border}`,borderRadius:20,width:"100%",maxWidth:380,padding:26}}>
+      <div style={{...GL(t,"sheet"),borderRadius:20,width:"100%",maxWidth:380,padding:26}}>
         <h2 style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:22,color:t.text,margin:"0 0 14px"}}>Nouveau mot de passe</h2>
         <div style={{display:"flex",flexDirection:"column",gap:12}}>
           <Field label="Nouveau mot de passe" value={pw} onChange={setPw} type="password" placeholder="••••••••" t={t} />
@@ -351,7 +369,7 @@ function ReportModal({ user, onSend, onClose, t }) {
   const [busy, setBusy] = useState(false);
   return (
     <div onClick={onClose} {...swipeDown(onClose)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.7)",backdropFilter:"blur(6px)",zIndex:250,display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
-      <div onClick={e=>e.stopPropagation()} style={{background:t.bg2,border:`1px solid ${t.border}`,borderRadius:20,width:"100%",maxWidth:400,maxHeight:"90%",overflowY:"auto",padding:24}}>
+      <div onClick={e=>e.stopPropagation()} style={{...GL(t,"sheet"),borderRadius:20,width:"100%",maxWidth:400,maxHeight:"90%",overflowY:"auto",padding:24}}>
         <h2 style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:21,color:t.text,margin:"0 0 4px"}}>Signaler {user.name}</h2>
         <p style={{color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12,margin:"0 0 14px",lineHeight:1.5}}>Ton signalement est confidentiel : la personne ne saura pas que c'est toi.</p>
         {REPORT_REASONS.map(r=>(
@@ -370,7 +388,7 @@ function ReportModal({ user, onSend, onClose, t }) {
 function BlockedListModal({ users, onUnblock, onClose, t }) {
   return (
     <div onClick={onClose} {...swipeDown(onClose)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.7)",backdropFilter:"blur(6px)",zIndex:250,display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
-      <div onClick={e=>e.stopPropagation()} style={{background:t.bg2,border:`1px solid ${t.border}`,borderRadius:20,width:"100%",maxWidth:400,maxHeight:"80%",overflowY:"auto",padding:24}}>
+      <div onClick={e=>e.stopPropagation()} style={{...GL(t,"sheet"),borderRadius:20,width:"100%",maxWidth:400,maxHeight:"80%",overflowY:"auto",padding:24}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
           <h2 style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:21,color:t.text,margin:0}}>Utilisateurs bloqués</h2>
           <button onClick={onClose} style={{background:"none",border:"none",color:t.text3,fontSize:18,cursor:"pointer"}}>✕</button>
@@ -421,7 +439,7 @@ function ProfileModal({user, currentUser, onClose, onAddFriend, onOpenDM, onRepo
   const [showActs, setShowActs] = useState(false);
   return (
     <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",backdropFilter:"blur(6px)",zIndex:200,display:"flex",alignItems:"center",justifyContent:"center",padding:20}} onClick={onClose} {...swipeDown(onClose)}>
-      <div onClick={e=>e.stopPropagation()} style={{background:t.bg2,border:`1px solid ${t.border}`,borderRadius:20,width:"100%",maxWidth:380,padding:28,position:"relative"}}>
+      <div onClick={e=>e.stopPropagation()} style={{...GL(t,"sheet"),borderRadius:20,width:"100%",maxWidth:380,padding:28,position:"relative"}}>
         <div style={{display:"flex",justifyContent:"space-between",marginBottom:20}}>
           <span style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:11,color:t.text3,letterSpacing:"0.1em"}}>PROFIL</span>
           <div style={{display:"flex",gap:6,alignItems:"center"}}>
@@ -429,7 +447,7 @@ function ProfileModal({user, currentUser, onClose, onAddFriend, onOpenDM, onRepo
             <button onClick={onClose} style={{background:"none",border:"none",color:t.text3,fontSize:18,cursor:"pointer"}}>✕</button>
           </div>
           {menu && !isMe && (
-            <div style={{position:"absolute",top:52,right:22,zIndex:5,background:t.bg2,border:`1px solid ${t.border}`,borderRadius:12,overflow:"hidden",boxShadow:"0 10px 30px rgba(0,0,0,0.45)"}}>
+            <div style={{position:"absolute",top:52,right:22,zIndex:5,...GL(t,"card"),borderRadius:12,overflow:"hidden",boxShadow:"0 10px 30px rgba(0,0,0,0.45)"}}>
               <button onClick={()=>{ setMenu(false); onReport(); }} style={{display:"block",width:"100%",textAlign:"left",padding:"12px 18px",background:"none",border:"none",color:t.text,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:14,cursor:"pointer"}}>🚩 Signaler</button>
               <button onClick={()=>{ setMenu(false); onBlock(); }} style={{display:"block",width:"100%",textAlign:"left",padding:"12px 18px",background:"none",border:"none",borderTop:`1px solid ${t.border}`,color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:14,cursor:"pointer"}}>🚫 Bloquer</button>
             </div>
@@ -464,7 +482,7 @@ function ProfileModal({user, currentUser, onClose, onAddFriend, onOpenDM, onRepo
             </button>
             {showActs&&<div style={{marginTop:8,maxHeight:200,overflowY:"auto",display:"flex",flexDirection:"column",gap:6}}>
               {userActs.map(a=>{ const left=a.maxPeople-(a.accepted?.length||0); return (
-                <div key={a.id} onClick={()=>onOpenActivity(a)} style={{cursor:"pointer",background:t.bg2,border:`1px solid ${t.border}`,borderRadius:12,padding:"10px 12px"}}>
+                <div key={a.id} onClick={()=>onOpenActivity(a)} style={{cursor:"pointer",...GL(t,"card"),borderRadius:12,padding:"10px 12px"}}>
                   <div style={{color:t.text,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:14,fontWeight:600}}>{CAT_ICONS[a.category]} {a.title}</div>
                   <div style={{color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:11,marginTop:3}}>{new Date(a.date).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"})} · {a.time} · {left>0?`${left} place${left>1?"s":""} libre${left>1?"s":""}`:"complet"}</div>
                 </div>); })}
@@ -723,7 +741,7 @@ function SavedPostsPage({ posts, me, actions, onClose, onOpenProfile, t }) {
   );
 }
 
-function SettingsPage({isPrivate=false, onTogglePrivate, savedCount=0, onOpenSaved, onOpenPremium, currentUser, darkMode, onToggleDark, onLogout, onBack, onChangePassword, onOpenBlocked, onDeleteAccount, blockedCount, t}) {
+function SettingsPage({glassOn=true, onToggleGlass, isPrivate=false, onTogglePrivate, savedCount=0, onOpenSaved, onOpenPremium, currentUser, darkMode, onToggleDark, onLogout, onBack, onChangePassword, onOpenBlocked, onDeleteAccount, blockedCount, t}) {
   const [copied, setCopied] = useState(false);
   const inviteLink = api.PUBLIC_URL;
   const msgEnc = encodeURIComponent(`Rejoins-moi sur GrouZ pour organiser des sorties : ${inviteLink}`);
@@ -756,12 +774,13 @@ function SettingsPage({isPrivate=false, onTogglePrivate, savedCount=0, onOpenSav
 
       <p style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:11,color:t.text3,letterSpacing:"0.1em",marginBottom:10}}>APPARENCE</p>
       <Row icon="🔖" label={`Enregistrés${savedCount?` (${savedCount})`:""}`} onClick={onOpenSaved} right={<span style={{color:t.text3}}>›</span>} />
+      <Row icon="🪟" label={glassOn?"Effet verre (Liquid Glass) : activé":"Effet verre (Liquid Glass) : désactivé"} right={<Toggle on={glassOn} onToggle={onToggleGlass}/>} />
       <Row icon="🔒" label={isPrivate?"Compte privé : activé":"Compte privé : désactivé"} right={<Toggle on={isPrivate} onToggle={onTogglePrivate}/>} />
       <p style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:11,color:t.text3,margin:"-2px 4px 12px"}}>Si ton compte est privé, seuls tes amis et les abonnés que tu acceptes voient tes souvenirs.</p>
       <Row icon={darkMode?"🌙":"☀️"} label={darkMode?"Mode sombre activé":"Mode clair activé"} right={<Toggle on={darkMode} onToggle={onToggleDark}/>} />
 
       <p style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:11,color:t.text3,letterSpacing:"0.1em",margin:"20px 0 10px"}}>INVITER DES CONTACTS</p>
-      <div style={{background:t.bg2,border:`1px solid ${t.border}`,borderRadius:14,padding:16,marginBottom:8}}>
+      <div style={{...GL(t,"card"),borderRadius:14,padding:16,marginBottom:8}}>
         <p style={{color:t.text2,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:14,marginBottom:12}}>Partagez ce lien pour inviter vos amis à rejoindre GrouZ !</p>
         <div style={{display:"flex",gap:8,alignItems:"center"}}>
           <code style={{flex:1,background:t.bg3,border:`1px solid ${t.border}`,borderRadius:8,padding:"9px 12px",color:t.text,fontSize:12,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{inviteLink}</code>
@@ -789,7 +808,7 @@ function SettingsPage({isPrivate=false, onTogglePrivate, savedCount=0, onOpenSav
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 23/12-G · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 23/12-H · Fait avec ♥</p>
     </div>
   );
 }
@@ -806,7 +825,7 @@ function FriendsPage({currentUser, allUsers, onOpenProfile, onAcceptFriend, onBa
       {reqs.length>0&&<>
         <p style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:11,color:t.accent,letterSpacing:"0.1em",marginBottom:10}}>🔔 DEMANDES D'AMITIÉ ({reqs.length})</p>
         {reqs.map(u=>(
-          <div key={u.id} style={{display:"flex",alignItems:"center",gap:12,background:t.bg2,border:`1px solid ${t.border}`,borderRadius:14,padding:"12px 16px",marginBottom:8}}>
+          <div key={u.id} style={{display:"flex",alignItems:"center",gap:12,...GL(t,"card"),borderRadius:14,padding:"12px 16px",marginBottom:8}}>
             <div onClick={()=>onOpenProfile(u)} style={{cursor:"pointer"}}><Avatar user={u} size={44} t={t} /></div>
             <div onClick={()=>onOpenProfile(u)} style={{flex:1,cursor:"pointer"}}>
               <p style={{color:t.text,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontWeight:600,margin:0}}>{u.name}</p>
@@ -820,7 +839,7 @@ function FriendsPage({currentUser, allUsers, onOpenProfile, onAcceptFriend, onBa
       <p style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:11,color:t.text3,letterSpacing:"0.1em",marginBottom:10}}>MES AMIS ({friends.length})</p>
       {friends.length===0&&<p style={{color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:14,textAlign:"center",padding:"32px 0"}}>Vous n'avez pas encore d'amis.<br/>Cliquez sur un profil pour en ajouter !</p>}
       {friends.map(u=>(
-        <div key={u.id} style={{display:"flex",alignItems:"center",gap:12,background:t.bg2,border:`1px solid ${t.border}`,borderRadius:14,padding:"12px 16px",marginBottom:8}}>
+        <div key={u.id} style={{display:"flex",alignItems:"center",gap:12,...GL(t,"card"),borderRadius:14,padding:"12px 16px",marginBottom:8}}>
           <div onClick={()=>onOpenProfile(u)} style={{cursor:"pointer"}}><Avatar user={u} size={44} t={t} /></div>
           <div style={{flex:1,cursor:"pointer"}} onClick={()=>onOpenProfile(u)}>
             <p style={{color:t.text,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontWeight:600,margin:0}}>{u.name}</p>
@@ -1244,11 +1263,11 @@ function swipeDown(onClose, onUp) {
 }
 
 // Enveloppe d'une page d'onglet : invisible au repos (display: contents), positionnée pendant un glissement
-function Slot({ id, cur, drag, children }) {
+function Slot({ id, cur, drag, pad, children }) {
   const st = !drag ? { display: "contents" }
     : cur ? { position: "relative", minHeight: "100%", willChange: "transform" }
     : { position: "absolute", left: 0, right: 0, top: 0, overflow: "hidden", willChange: "transform", background: "var(--gz-bg, transparent)" };
-  return <div data-tab={id} style={st}>{children}</div>;
+  return <div data-tab={id} style={st}>{pad && id !== "map" ? <div style={{ height: pad }} /> : null}{children}</div>;
 }
 // vrai si un parent défile horizontalement (carrousel, rangée de stories…) : on ne vole pas ce geste
 const inHScroll = (el, root) => { for (let n = el; n && n !== root && n.nodeType === 1; n = n.parentElement) { if (n.scrollWidth > n.clientWidth + 4) { const ox = getComputedStyle(n).overflowX; if (ox === "auto" || ox === "scroll") return true; } } return false; };
@@ -1566,7 +1585,7 @@ function MyOutingsPanel({ acts, onOpen, onClose, t }) {
   list.forEach(a => { const lab = outingLabel(a.date); const last = groups[groups.length - 1]; if (last && last.label === lab && last.date === a.date) last.items.push(a); else groups.push({ label: lab, date: a.date, items: [a] }); });
   return (
     <div style={{position:"fixed",inset:0,zIndex:150}} onClick={onClose}>
-      <div onClick={e=>e.stopPropagation()} style={{position:"absolute",top:"calc(56px + env(safe-area-inset-top, 0px))",right:16,width:320,maxWidth:"calc(100% - 32px)",maxHeight:460,background:t.bg2,border:`1px solid ${t.border}`,borderRadius:16,overflow:"hidden",boxShadow:"0 12px 40px rgba(0,0,0,0.35)"}}>
+      <div onClick={e=>e.stopPropagation()} style={{position:"absolute",top:"calc(56px + env(safe-area-inset-top, 0px))",right:16,width:320,maxWidth:"calc(100% - 32px)",maxHeight:460,...GL(t,"card"),borderRadius:16,overflow:"hidden",boxShadow:"0 12px 40px rgba(0,0,0,0.35)"}}>
         <div style={{padding:"14px 16px",borderBottom:`1px solid ${t.border}`,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
           <span style={{fontFamily:F,fontSize:12,color:t.text,fontWeight:700}}>MES SORTIES</span>
           <span style={{fontFamily:F,fontSize:11,color:t.text3}}>{list.length}</span>
@@ -1596,7 +1615,7 @@ function MyOutingsPanel({ acts, onOpen, onClose, t }) {
 function NotifPanel({notifs, onMarkRead, onOpen, onClose, t}) {
   return (
     <div style={{position:"fixed",inset:0,zIndex:150}} onClick={onClose}>
-      <div onClick={e=>e.stopPropagation()} style={{position:"absolute",top:"calc(56px + env(safe-area-inset-top, 0px))",right:16,width:320,maxWidth:"calc(100% - 32px)",maxHeight:400,background:t.bg2,border:`1px solid ${t.border}`,borderRadius:16,overflow:"hidden",boxShadow:"0 8px 32px rgba(0,0,0,0.3)"}}>
+      <div onClick={e=>e.stopPropagation()} style={{position:"absolute",top:"calc(56px + env(safe-area-inset-top, 0px))",right:16,width:320,maxWidth:"calc(100% - 32px)",maxHeight:400,...GL(t,"card"),borderRadius:16,overflow:"hidden",boxShadow:"0 8px 32px rgba(0,0,0,0.3)"}}>
         <div style={{padding:"14px 16px",borderBottom:`1px solid ${t.border}`,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
           <span style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12,color:t.text,fontWeight:700}}>NOTIFICATIONS</span>
           <button onClick={onMarkRead} style={{background:"none",border:"none",color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:11,cursor:"pointer"}}>Tout lu</button>
@@ -1661,7 +1680,7 @@ function ActivityDetail({activity,currentUser,onBack,onAccept,onReject,onSendMes
           <button onClick={onBack} style={{background:"none",border:"none",color:t.accent,cursor:"pointer",fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:13,padding:0}}>← Retour</button>
           <div style={{display:"flex",gap:8}}>
             {onToggleFav&&<button onClick={onToggleFav} aria-label="Favori" style={{background:t.bg2,border:`1px solid ${isFav?"#D4AF37":t.border}`,color:isFav?"#D4AF37":t.text3,borderRadius:20,padding:"6px 12px",cursor:"pointer",fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>{isFav?"★ Favori":"☆ Favori"}</button>}
-            <button onClick={shareLink} style={{background:t.bg2,border:`1px solid ${t.border}`,color:t.text2,borderRadius:20,padding:"6px 12px",cursor:"pointer",fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>{copied?"✓ Lien copié":"🔗 Partager"}</button>
+            <button onClick={shareLink} style={{...GL(t,"card"),color:t.text2,borderRadius:20,padding:"6px 12px",cursor:"pointer",fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>{copied?"✓ Lien copié":"🔗 Partager"}</button>
           </div>
         </div>
         <div style={{background:t.bg2,borderRadius:16,border:`1px solid ${t.border}`,padding:20,marginBottom:16}}>
@@ -1924,7 +1943,7 @@ function CreateModal({onClose,onSave,currentUser,usedToday,t}) {
   const valid=!blocked&&form.title&&form.date&&form.time&&form.location&&form.description&&(form.lat!=null||form.noGeo);
   return (
     <div {...swipeDown(onClose)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.65)",backdropFilter:"blur(6px)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center",padding:"calc(12px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px))",overflow:"hidden",touchAction:"pan-y"}}>
-      <div style={{background:t.bg2,border:`1px solid ${t.border}`,borderRadius:20,width:"100%",maxWidth:560,maxHeight:"100%",overflowY:"auto",overflowX:"hidden",overscrollBehavior:"contain",padding:"22px 18px",boxSizing:"border-box"}}>
+      <div style={{...GL(t,"sheet"),borderRadius:20,width:"100%",maxWidth:560,maxHeight:"100%",overflowY:"auto",overflowX:"hidden",overscrollBehavior:"contain",padding:"22px 18px",boxSizing:"border-box"}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:24}}>
           <h2 style={{margin:0,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:24,color:t.text}}>Nouvelle sortie</h2>
           <button onClick={onClose} style={{background:"none",border:"none",color:t.text3,fontSize:22,cursor:"pointer"}}>✕</button>
@@ -1988,7 +2007,7 @@ function ActivityCard({activity,currentUser,onClick,km,t}) {
   const spotsLeft=activity.maxPeople-(activity.accepted?.length||0);
   const formatDate=d=>new Date(d).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"});
   return (
-    <div onClick={onClick} style={{background:t.bg2,border:`1px solid ${t.border}`,borderRadius:18,padding:20,cursor:"pointer",transition:"all 0.25s",position:"relative",overflow:"hidden"}}
+    <div onClick={onClick} style={{...GL(t,"card"),borderRadius:18,padding:20,cursor:"pointer",transition:"all 0.25s",position:"relative",overflow:"hidden"}}
       onMouseEnter={e=>{e.currentTarget.style.borderColor="#E8008A66";e.currentTarget.style.transform="translateY(-3px)";e.currentTarget.style.boxShadow="0 8px 32px rgba(232,0,138,0.2)";}}
       onMouseLeave={e=>{e.currentTarget.style.borderColor=t.border;e.currentTarget.style.transform="translateY(0)";e.currentTarget.style.boxShadow="none";}}>
       {/* Gradient left accent stripe */}
@@ -2327,7 +2346,7 @@ const distKm = (a, b) => {
 function GeoAskModal({ onAllow, onLater, t }) {
   return (
     <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.7)",backdropFilter:"blur(6px)",zIndex:300,display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
-      <div style={{background:t.bg2,border:`1px solid ${t.border}`,borderRadius:20,maxWidth:380,width:"100%",padding:28,textAlign:"center"}}>
+      <div style={{...GL(t,"sheet"),borderRadius:20,maxWidth:380,width:"100%",padding:28,textAlign:"center"}}>
         <div style={{fontSize:44,marginBottom:10}}>📍</div>
         <h2 style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:22,color:t.text,margin:"0 0 10px"}}>Autoriser la localisation ?</h2>
         <p style={{color:t.text2,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:14,lineHeight:1.5,margin:"0 0 10px"}}>GrouZ utilise ta position pour centrer la carte sur toi et te proposer des sorties et des personnes près de chez toi.</p>
@@ -2344,7 +2363,7 @@ function NearbySheet({ users, loading, radius, onRadius, geoStatus, hasPos, shar
   const msg = (txt) => <p style={{color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:13,lineHeight:1.5,textAlign:"center",margin:"18px 6px"}}>{txt}</p>;
   return (
     <div onClick={onClose} style={{position:"fixed",inset:0,zIndex:120,background:"rgba(0,0,0,0.5)",backdropFilter:"blur(3px)"}}>
-      <div onClick={e=>e.stopPropagation()} style={{position:"absolute",top:"calc(56px + env(safe-area-inset-top, 0px))",left:12,right:12,margin:"0 auto",maxWidth:460,maxHeight:"calc(100% - 140px)",overflowY:"auto",background:t.bg2,border:`1px solid ${t.border}`,borderRadius:18,padding:"16px 16px 12px",boxShadow:"0 16px 48px rgba(0,0,0,0.5)",animation:"slideUp 0.2s ease"}}>
+      <div onClick={e=>e.stopPropagation()} style={{position:"absolute",top:"calc(56px + env(safe-area-inset-top, 0px))",left:12,right:12,margin:"0 auto",maxWidth:460,maxHeight:"calc(100% - 140px)",overflowY:"auto",...GL(t,"card"),borderRadius:18,padding:"16px 16px 12px",boxShadow:"0 16px 48px rgba(0,0,0,0.5)",animation:"slideUp 0.2s ease"}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
           <h3 style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:20,color:t.text,margin:0}}>👋 Près de toi</h3>
           <button onClick={onClose} style={{background:"none",border:"none",color:t.text3,fontSize:20,cursor:"pointer"}}>✕</button>
@@ -2434,7 +2453,7 @@ function NewGroupModal({ friends, onCreate, onClose, t }) {
   const ok = name.trim() && sel.length >= 2;
   return (
     <div {...swipeDown(onClose)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.65)",backdropFilter:"blur(6px)",zIndex:250,display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
-      <div style={{background:t.bg2,border:`1px solid ${t.border}`,borderRadius:20,width:"100%",maxWidth:440,maxHeight:"88vh",overflowY:"auto",padding:24}}>
+      <div style={{...GL(t,"sheet"),borderRadius:20,width:"100%",maxWidth:440,maxHeight:"88vh",overflowY:"auto",padding:24}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
           <h2 style={{margin:0,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:22,color:t.text}}>Nouveau groupe</h2>
           <button onClick={onClose} style={{background:"none",border:"none",color:t.text3,fontSize:22,cursor:"pointer"}}>✕</button>
@@ -2466,7 +2485,7 @@ function GroupInfoModal({ group, me, friends, onClose, onRename, onChangePhoto, 
   const candidates = friends.filter(u=>!memberIds.includes(u.id));
   return (
     <div onClick={onClose} {...swipeDown(onClose)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.65)",zIndex:260,display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
-      <div onClick={e=>e.stopPropagation()} style={{background:t.bg2,border:`1px solid ${t.border}`,borderRadius:20,width:"100%",maxWidth:440,maxHeight:"88vh",overflowY:"auto",padding:24}}>
+      <div onClick={e=>e.stopPropagation()} style={{...GL(t,"sheet"),borderRadius:20,width:"100%",maxWidth:440,maxHeight:"88vh",overflowY:"auto",padding:24}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
           <h2 style={{margin:0,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:22,color:t.text}}>Infos du groupe</h2>
           <button onClick={onClose} style={{background:"none",border:"none",color:t.text3,fontSize:22,cursor:"pointer"}}>✕</button>
@@ -2643,7 +2662,7 @@ function CropModal({ file, onCancel, onDone, t }) {
   };
   return (
     <div {...swipeDown(onCancel)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.8)",zIndex:300,display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
-      <div style={{background:t.bg2,border:`1px solid ${t.border}`,borderRadius:20,padding:24,width:"100%",maxWidth:360,textAlign:"center"}}>
+      <div style={{...GL(t,"sheet"),borderRadius:20,padding:24,width:"100%",maxWidth:360,textAlign:"center"}}>
         <h3 style={{margin:"0 0 6px",fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",color:t.text}}>Cadre ta photo</h3>
         <p style={{margin:"0 0 14px",fontSize:12,color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif"}}>Glisse pour déplacer, utilise le curseur pour zoomer.</p>
         <div onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
@@ -3566,7 +3585,7 @@ function StoryViewer({ groups, startGroup, me, onClose, onDelete, actions, t }) 
         <div onClick={prev} style={{position:"absolute",left:0,top:"calc(120px + env(safe-area-inset-top, 0px))",bottom:100,width:"33%"}}/>
         <div onClick={next} style={{position:"absolute",right:0,top:"calc(120px + env(safe-area-inset-top, 0px))",bottom:100,width:"67%"}}/>
         {viewersOpen && (
-          <div style={{position:"absolute",left:0,right:0,bottom:0,maxHeight:"65%",background:t.bg2,borderRadius:"20px 20px 0 0",padding:"16px 16px calc(16px + env(safe-area-inset-bottom, 0px))",overflowY:"auto",zIndex:5}}>
+          <div style={{position:"absolute",left:0,right:0,bottom:0,maxHeight:"65%",...GL(t,"sheet"),borderRadius:"20px 20px 0 0",padding:"16px 16px calc(16px + env(safe-area-inset-bottom, 0px))",overflowY:"auto",zIndex:5}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
               <h3 style={{margin:0,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",color:t.text,fontSize:18}}>Vu par {viewers ? viewers.length : ""}</h3>
               <button onClick={()=>{ setViewersOpen(false); setPaused(false); }} style={{background:"none",border:"none",color:t.text3,fontSize:20,cursor:"pointer"}}>✕</button>
@@ -3674,7 +3693,7 @@ function PostComposer({ me, activities, onClose, onSubmit, t }) {
   const lbl = {fontSize:11,color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",letterSpacing:"0.08em",textTransform:"uppercase"};
   return (
     <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.65)",backdropFilter:"blur(6px)",zIndex:250,display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
-      <div style={{background:t.bg2,border:`1px solid ${t.border}`,borderRadius:20,width:"100%",maxWidth:520,maxHeight:"90vh",overflowY:"auto",padding:26}}>
+      <div style={{...GL(t,"sheet"),borderRadius:20,width:"100%",maxWidth:520,maxHeight:"90vh",overflowY:"auto",padding:26}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
           <h2 style={{margin:0,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:22,color:t.text}}>Partager un souvenir</h2>
           <button onClick={onClose} style={{background:"none",border:"none",color:t.text3,fontSize:22,cursor:"pointer"}}>✕</button>
@@ -3750,7 +3769,7 @@ function ShareModal({ post, friends, onSend, onClose, t }) {
   };
   return (
     <div onClick={onClose} {...swipeDown(onClose)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",zIndex:300,display:"flex",alignItems:"flex-end",justifyContent:"center"}}>
-      <div onClick={e=>e.stopPropagation()} style={{background:t.bg2,borderRadius:"20px 20px 0 0",width:"100%",maxWidth:520,maxHeight:"70vh",overflowY:"auto",padding:"18px 18px calc(18px + env(safe-area-inset-bottom, 0px))",border:`1px solid ${t.border}`}}>
+      <div onClick={e=>e.stopPropagation()} style={{...GL(t,"sheet"),borderRadius:"20px 20px 0 0",width:"100%",maxWidth:520,maxHeight:"70vh",overflowY:"auto",padding:"18px 18px calc(18px + env(safe-area-inset-bottom, 0px))",border:`1px solid ${t.border}`}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
           <h3 style={{margin:0,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",color:t.text}}>Partager</h3>
           <button onClick={onClose} style={{background:"none",border:"none",color:t.text3,fontSize:20,cursor:"pointer"}}>✕</button>
@@ -4607,6 +4626,8 @@ const fail = e => { console.error(e); alert(e?.message || "Une erreur est surven
 export default function App() {
   // ── Theme (préférence locale à l'appareil) ─────────────────────────────────
   const [darkMode, setDarkMode] = useState(()=>LS.get("sorties_dark",true));
+  const [glassOn, setGlassOnState] = useState(()=>LS.get("gz_glass",true));
+  setGlassOn(glassOn);
   const t = buildTheme(darkMode);
   const toggleDark = () => { setDarkMode(d=>{ LS.set("sorties_dark",!d); return !d; }); };
 
@@ -5180,7 +5201,7 @@ export default function App() {
   // ── Glisser entre onglets (la page suit le doigt, comme Instagram) ──
   const TAB_ORDER = ["home", "messages", "map", "gallery", "profile"];
   const show = id => page === id || peeks.includes(id);
-  const slotP = id => ({ id, cur: page === id, drag: peeks.length > 0 });
+  const slotP = id => ({ id, cur: page === id, drag: peeks.length > 0, pad: "calc(62px + env(safe-area-inset-top, 0px))" });
   const tabEl = id => scrollerRef.current?.querySelector(`[data-tab="${id}"]`);
   const tabIdx = TAB_ORDER.indexOf(page);
   const nbrs = page === "settings" ? { prev: "profile", next: null } : tabIdx >= 0 ? { prev: TAB_ORDER[tabIdx - 1] || null, next: TAB_ORDER[tabIdx + 1] || null } : null;
@@ -5352,7 +5373,7 @@ export default function App() {
         .leaflet-bar{border:1px solid ${t.border}!important;border-radius:10px!important;overflow:hidden;}
       `}</style>
 
-      <div style={{background:t.bg,position:"fixed",inset:0,display:"flex",flexDirection:"column",color:t.text,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",transition:"background 0.2s,color 0.2s",overflow:"hidden"}}>
+      <div style={{background:t.bg,...GLASS_AMBIENT(t),position:"fixed",inset:0,display:"flex",flexDirection:"column",color:t.text,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",transition:"background 0.2s,color 0.2s",overflow:"hidden"}}>
         {/* Ambient background orbs */}
         <div style={{position:"fixed",inset:0,overflow:"hidden",pointerEvents:"none",zIndex:0}}>
         <div style={{position:"absolute",top:"-15%",left:"-10%",width:280,height:280,borderRadius:"50%",background:"#E8008A",opacity:0.06,filter:"blur(70px)",pointerEvents:"none",zIndex:0}}/>
@@ -5363,7 +5384,7 @@ export default function App() {
 
         {/* ── TOP BAR (logo + DM icon) ── */}
         {showNav && page!=="detail" && (
-          <div style={{height:`calc(${TOP_BAR_H}px + env(safe-area-inset-top, 0px))`,padding:"env(safe-area-inset-top, 0px) 20px 0",display:"flex",alignItems:"center",justifyContent:"space-between",background:t.navBg,flexShrink:0,zIndex:40,borderBottom:`1px solid ${t.border}`}}>
+          <div style={{position:"fixed",top:"calc(6px + env(safe-area-inset-top, 0px))",left:12,right:12,height:TOP_BAR_H-8,borderRadius:28,padding:"0 16px",display:"flex",alignItems:"center",justifyContent:"space-between",zIndex:40,...(glassOn?GL(t,"bar"):{background:t.navBg,borderBottom:`1px solid ${t.border}`})}}>
             <button onClick={()=>setShowNearby(true)} aria-label="Personnes près de toi" style={{display:"flex",alignItems:"center",gap:10,background:"none",border:"none",cursor:"pointer",padding:0}}>
               <div style={{position:"relative"}}>
                 <div style={{position:"absolute",inset:-2,borderRadius:"50%",background:t.gradient,opacity:0.6,filter:"blur(6px)"}}/>
@@ -5407,7 +5428,7 @@ export default function App() {
                   {nbFilters>0&&<button onClick={()=>{setFDate("all");setFRadius(0);setFFree(false);setFFav(false);}} style={{background:"none",border:"none",color:t.text3,cursor:"pointer",fontSize:12,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif"}}>Réinitialiser</button>}
                 </div>
                 {showFilters&&(()=>{ const chip=(on,label,fn)=>(<button key={label} onClick={fn} style={{padding:"5px 12px",borderRadius:20,border:`1px solid ${on?"#E8008A":t.border}`,background:on?"#E8008A":"transparent",color:on?"#fff":t.text3,cursor:"pointer",fontSize:11,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif"}}>{label}</button>); return (
-                  <div style={{background:t.bg2,border:`1px solid ${t.border}`,borderRadius:14,padding:14,marginBottom:10,display:"flex",flexDirection:"column",gap:10}}>
+                  <div style={{...GL(t,"card"),borderRadius:14,padding:14,marginBottom:10,display:"flex",flexDirection:"column",gap:10}}>
                     <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}><span style={{fontSize:11,color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",width:64}}>Quand</span>{[["all","Toutes"],["today","Aujourd'hui"],["weekend","Ce week-end"],["week","7 jours"]].map(([k,l])=>chip(fDate===k,l,()=>setFDate(k)))}</div>
                     {userPos&&<div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}><span style={{fontSize:11,color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",width:64}}>Distance</span>{[[0,"Toutes"],[5,"5 km"],[10,"10 km"],[25,"25 km"],[50,"50 km"]].map(([k,l])=>chip(fRadius===k,l,()=>setFRadius(k)))}</div>}
                     <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}><span style={{fontSize:11,color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",width:64}}>Autres</span>{chip(fFree,"Places libres",()=>setFFree(v=>!v))}{chip(fFav,"★ Favoris",()=>setFFav(v=>!v))}</div>
@@ -5464,7 +5485,7 @@ export default function App() {
 
           {/* MAP */}
           {show("map")&&(<Slot {...slotP("map")}>
-            <div style={{position:"absolute",inset:0,display:"flex",flexDirection:"column"}}>
+            <div style={{position:"absolute",inset:0,display:"flex",flexDirection:"column",paddingTop:"calc(62px + env(safe-area-inset-top, 0px))",boxSizing:"border-box"}}>
               <MapPage activities={activities} currentUser={currentUser} userPos={userPos} onRequestLocation={requestLocation} viewRef={mapViewRef} onOpenActivity={(a)=>{ setSelected(a); setDetailBack("map"); setPage("detail"); }} t={t} />
             </div>
           </Slot>)}
@@ -5503,7 +5524,7 @@ export default function App() {
           {/* SETTINGS */}
           {show("settings")&&(<Slot {...slotP("settings")}>
             <div style={{paddingBottom:BOTTOM_NAV_H+16}}>
-              <SettingsPage isPrivate={!!me.is_private} onTogglePrivate={async()=>{ try { await api.updateProfile(me0.id,{is_private:!me.is_private}); await refreshMe(); } catch(e) { fail(e); } }} savedCount={posts.filter(p=>p.saves?.some(r=>r.user_id===me.id)).length} onOpenSaved={()=>setShowSaved(true)} onOpenPremium={()=>setShowPremium(true)} currentUser={me} darkMode={darkMode} onToggleDark={toggleDark} onLogout={handleLogout} onBack={()=>setPage("profile")} onChangePassword={()=>setShowPassword(true)} onOpenBlocked={()=>setShowBlocked(true)} onDeleteAccount={()=>setShowDelete(true)} blockedCount={blockedIds.length} t={t} />
+              <SettingsPage glassOn={glassOn} onToggleGlass={()=>{ const v=!glassOn; LS.set("gz_glass",v); setGlassOnState(v); }} isPrivate={!!me.is_private} onTogglePrivate={async()=>{ try { await api.updateProfile(me0.id,{is_private:!me.is_private}); await refreshMe(); } catch(e) { fail(e); } }} savedCount={posts.filter(p=>p.saves?.some(r=>r.user_id===me.id)).length} onOpenSaved={()=>setShowSaved(true)} onOpenPremium={()=>setShowPremium(true)} currentUser={me} darkMode={darkMode} onToggleDark={toggleDark} onLogout={handleLogout} onBack={()=>setPage("profile")} onChangePassword={()=>setShowPassword(true)} onOpenBlocked={()=>setShowBlocked(true)} onDeleteAccount={()=>setShowDelete(true)} blockedCount={blockedIds.length} t={t} />
             </div>
           </Slot>)}
         </div>
@@ -5536,8 +5557,7 @@ export default function App() {
         {/* ── BOTTOM NAV BAR (Instagram style) ── */}
         {showNav&&(
           <div style={{position:"fixed",left:14,right:14,bottom:"calc(10px + env(safe-area-inset-bottom, 0px))",height:66,borderRadius:34,display:"flex",alignItems:"center",justifyContent:"space-around",padding:"0 6px",zIndex:60,
-            background:darkMode?"rgba(28,22,40,0.55)":"rgba(255,255,255,0.6)",backdropFilter:"blur(22px) saturate(180%)",WebkitBackdropFilter:"blur(22px) saturate(180%)",
-            border:`1px solid ${darkMode?"rgba(255,255,255,0.16)":"rgba(255,255,255,0.8)"}`,boxShadow:darkMode?"0 8px 30px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.12)":"0 8px 30px rgba(0,0,0,0.16), inset 0 1px 0 rgba(255,255,255,0.9)"}}>
+            ...(glassOn?GL(t,"bar"):{background:t.navBg,border:`1px solid ${t.border}`})}}>
             {NAV.map(({id,icon})=>{
               const active = page===id || (id==="profile"&&page==="friends");
               const isCreate = id==="create";
