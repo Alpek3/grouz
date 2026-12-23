@@ -760,7 +760,7 @@ function SettingsPage({isPrivate=false, onTogglePrivate, savedCount=0, onOpenSav
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 22/12-R · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 23/12-A · Fait avec ♥</p>
     </div>
   );
 }
@@ -1213,6 +1213,18 @@ function swipeDown(onClose, onUp) {
       else if (dy < 0 && onUp) onUp(); },
   };
 }
+
+// Enveloppe d'une page d'onglet : invisible au repos (display: contents), positionnée pendant un glissement
+function Slot({ id, cur, drag, children }) {
+  const st = !drag ? { display: "contents" }
+    : cur ? { position: "relative", minHeight: "100%", willChange: "transform" }
+    : { position: "absolute", left: 0, right: 0, top: 0, overflow: "hidden", willChange: "transform", background: "var(--gz-bg, transparent)" };
+  return <div data-tab={id} style={st}>{children}</div>;
+}
+// vrai si un parent défile horizontalement (carrousel, rangée de stories…) : on ne vole pas ce geste
+const inHScroll = (el, root) => { for (let n = el; n && n !== root && n.nodeType === 1; n = n.parentElement) { if (n.scrollWidth > n.clientWidth + 4) { const ox = getComputedStyle(n).overflowX; if (ox === "auto" || ox === "scroll") return true; } } return false; };
+const SWIPE_BLOCK = 'input,textarea,video,select,[data-noswipe]';
+const SWIPE_EASE = "transform .24s cubic-bezier(.22,.8,.25,1)";
 
 // ── RÉACTIONS ET ANNULATION D'ENVOI ─────────────────────────────
 const QUICK_EMOJIS = ["❤️", "😂", "😮", "😢", "😡", "👍"];
@@ -4618,6 +4630,9 @@ export default function App() {
 
   // ── Vues ───────────────────────────────────────────────────────────────────
   const pageRef = useRef("home");
+  const [peeks, setPeeks] = useState([]);   // pages affichées « en coulisse » pendant un glissement
+  const scrollerRef = useRef(null);
+  const pg = useRef({}).current;
   const [page, setPage] = useState("home"); // home | detail | profile | friends | settings | dm | map | notifs
   useEffect(()=>{ if (me0 && (page==="gallery"||page==="profile"||page==="friends")) { refreshPosts(); refreshStories(); } },[page, me0?.id]);
   const [selectedId, setSelectedId] = useState(null);
@@ -5005,6 +5020,95 @@ export default function App() {
   const friendReqCount = (me.friendReqs||[]).length;
 
   // Nav tabs: home, notifs, [create button], map, friends, profile
+  // ── Glisser entre onglets (la page suit le doigt, comme Instagram) ──
+  const TAB_ORDER = ["home", "messages", "map", "gallery", "profile"];
+  const show = id => page === id || peeks.includes(id);
+  const slotP = id => ({ id, cur: page === id, drag: peeks.length > 0 });
+  const tabEl = id => scrollerRef.current?.querySelector(`[data-tab="${id}"]`);
+  const tabIdx = TAB_ORDER.indexOf(page);
+  const pagerStart = e => {
+    pg.s = null;
+    const sc = scrollerRef.current;
+    if (!sc || !sc.contains(e.target) || pg.busy || tabIdx < 0 || showNotifs) return;
+    const x = e.touches[0].clientX, W = sc.clientWidth;
+    if (e.target.closest?.(SWIPE_BLOCK)) return;
+    if (page === "map" && e.target.closest?.(".leaflet-container") && x > 26 && x < W - 26) return;
+    if (inHScroll(e.target, sc)) return;
+    pg.s = { x, y: e.touches[0].clientY, t: Date.now(), mode: null, W, dx: 0 };
+  };
+  const pagerMove = e => {
+    const s = pg.s; if (!s) return;
+    const dx = e.touches[0].clientX - s.x, dy = e.touches[0].clientY - s.y;
+    if (!s.mode) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.3) {
+        s.mode = "h"; s.prev = TAB_ORDER[tabIdx - 1] || null; s.next = TAB_ORDER[tabIdx + 1] || null;
+        setPeeks([s.prev, s.next].filter(Boolean));
+        scrollerRef.current.style.overflowY = "hidden";
+      } else { s.mode = "v"; return; }
+    }
+    if (s.mode !== "h") return;
+    s.dx = dx; pagerApply(dx);
+  };
+  const pagerApply = (dx, anim) => {
+    const s = pg.s, sc = scrollerRef.current; if (!s || !sc) return;
+    const W = s.W, bound = (s.prev ? 0 : -1) , x = (dx > 0 && !s.prev) || (dx < 0 && !s.next) ? dx * 0.28 : dx;
+    const set = (el, v, isPeek) => { if (!el) return; el.style.transition = anim ? SWIPE_EASE : "none"; el.style.transform = `translateX(${v}px)`; if (isPeek) { el.style.top = sc.scrollTop + "px"; el.style.height = sc.clientHeight + "px"; } };
+    set(tabEl(page), x);
+    if (s.prev) set(tabEl(s.prev), x - W, true);
+    if (s.next) set(tabEl(s.next), x + W, true);
+  };
+  const pagerEnd = () => {
+    const s = pg.s; pg.s = null; const sc = scrollerRef.current;
+    if (!s || s.mode !== "h" || !sc) { if (s && s.mode === "h") setPeeks([]); return; }
+    const dt = Math.max(1, Date.now() - s.t), v = s.dx / dt;
+    const target = s.dx > 0 ? s.prev : s.next;
+    const commit = !!target && (Math.abs(s.dx) > s.W * 0.33 || (Math.abs(v) > 0.45 && Math.abs(s.dx) > 40));
+    pg.busy = true; pg.s = s;
+    const dir = s.dx > 0 ? 1 : -1;
+    pagerApply(commit ? dir * s.W : 0, true);
+    if (commit) { const t2 = tabEl(target); if (t2) { t2.style.transition = SWIPE_EASE; t2.style.transform = "translateX(0px)"; } }
+    setTimeout(() => {
+      [page, s.prev, s.next].forEach(id => { const el = id && tabEl(id); if (el) { el.style.transition = ""; el.style.transform = ""; el.style.top = ""; el.style.height = ""; } });
+      sc.style.overflowY = "auto"; pg.s = null; pg.busy = false;
+      if (commit) { sc.scrollTop = 0; setPage(target); setShowNotifs(false); }
+      setPeeks([]);
+    }, 250);
+  };
+  // ── Retour interactif d'une conversation (suit le doigt, révèle la liste dessous) ──
+  const dragBack = (onBack, underId) => ({
+    onTouchStart: e => {
+      pg.b = null; if (pg.busy) return;
+      if (e.target.closest?.(SWIPE_BLOCK) || inHScroll(e.target, e.currentTarget)) return;
+      pg.b = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), mode: null, W: e.currentTarget.clientWidth, root: e.currentTarget, dx: 0 };
+    },
+    onTouchMove: e => {
+      const b = pg.b; if (!b) return;
+      const dx = e.touches[0].clientX - b.x, dy = e.touches[0].clientY - b.y;
+      if (!b.mode) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        if (dx > 0 && dx > Math.abs(dy) * 1.5) { b.mode = "h"; setPeeks([underId]); } else { b.mode = "v"; return; }
+      }
+      if (b.mode !== "h") return;
+      const x = Math.max(0, dx); b.dx = x;
+      b.root.style.transition = "none"; b.root.style.transform = `translateX(${x}px)`; b.root.style.boxShadow = "-8px 0 24px rgba(0,0,0,0.25)";
+      const u = tabEl(underId); if (u) { u.style.transition = "none"; u.style.transform = `translateX(${-(1 - x / b.W) * 70}px)`; u.style.top = (scrollerRef.current?.scrollTop || 0) + "px"; u.style.height = (scrollerRef.current?.clientHeight || 0) + "px"; }
+    },
+    onTouchEnd: () => {
+      const b = pg.b; pg.b = null; if (!b || b.mode !== "h") return;
+      const v = b.dx / Math.max(1, Date.now() - b.t), commit = b.dx > b.W * 0.35 || (v > 0.5 && b.dx > 40);
+      pg.busy = true;
+      b.root.style.transition = SWIPE_EASE; b.root.style.transform = `translateX(${commit ? b.W : 0}px)`;
+      const u = tabEl(underId); if (u) { u.style.transition = SWIPE_EASE; u.style.transform = commit ? "translateX(0px)" : "translateX(-70px)"; }
+      setTimeout(() => {
+        pg.busy = false;
+        if (u) { u.style.transition = ""; u.style.transform = ""; u.style.top = ""; u.style.height = ""; }
+        if (commit) onBack(); else { b.root.style.transition = ""; b.root.style.transform = ""; b.root.style.boxShadow = ""; }
+        setPeeks([]);
+      }, 250);
+    },
+  });
+
   const NAV = [
     { id:"home",    icon: (active) => (
       <svg width="26" height="26" viewBox="0 0 24 24" fill={active?"currentColor":"none"} stroke="currentColor" strokeWidth={active?0:2} strokeLinecap="round" strokeLinejoin="round">
@@ -5127,10 +5231,10 @@ export default function App() {
         )}
 
         {/* ── SCROLL CONTENT ── */}
-        <div style={{flex:1,overflowY:"auto",overflowX:"hidden",overscrollBehaviorX:"none",WebkitOverflowScrolling:"touch",position:"relative",paddingBottom:adsOn?ads.AD_HEIGHT:0}}>
+        <div ref={scrollerRef} onTouchStart={pagerStart} onTouchMove={pagerMove} onTouchEnd={pagerEnd} onTouchCancel={pagerEnd} style={{flex:1,overflowY:"auto",overflowX:"hidden",overscrollBehaviorX:"none",WebkitOverflowScrolling:"touch",position:"relative",paddingBottom:adsOn?ads.AD_HEIGHT:0,"--gz-bg":t.bg}}>
 
           {/* HOME */}
-          {page==="home"&&(
+          {show("home")&&(<Slot {...slotP("home")}>
             <div style={{maxWidth:680,margin:"0 auto",padding:"0 14px",paddingBottom:BOTTOM_NAV_H+16}}>
               <div style={{padding:"28px 8px 20px",textAlign:"center"}}>
                 <h1 style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:"clamp(26px,5vw,44px)",fontStyle:"italic",lineHeight:1.1,marginBottom:8,background:t.gradient,WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent",backgroundClip:"text"}}>Plus jamais seul</h1>
@@ -5169,7 +5273,7 @@ export default function App() {
                   </div>
               }
             </div>
-          )}
+          </Slot>)}
 
           {/* DETAIL */}
           {page==="detail"&&selected&&(
@@ -5200,26 +5304,26 @@ export default function App() {
           )}
 
           {/* MAP */}
-          {page==="map"&&(
+          {show("map")&&(<Slot {...slotP("map")}>
             <div style={{position:"absolute",inset:0,display:"flex",flexDirection:"column"}}>
               <MapPage activities={activities} currentUser={currentUser} userPos={userPos} onRequestLocation={requestLocation} viewRef={mapViewRef} onOpenActivity={(a)=>{ setSelected(a); setDetailBack("map"); setPage("detail"); }} t={t} />
             </div>
-          )}
+          </Slot>)}
 
           {/* MESSAGES */}
-          {page==="messages"&&(
+          {show("messages")&&(<Slot {...slotP("messages")}>
             <div style={{paddingBottom:BOTTOM_NAV_H+16}}>
               <MessagesPage friends={allUsers.filter(u=>friendIds.includes(u.id))} last={lastDMs} myId={me0.id} onOpenDM={openDM} groups={groups} lastGroup={lastGroup} onOpenGroup={openGroup} onNewGroup={()=>setShowNewGroup(true)} onGoFriends={()=>setPage("friends")} t={t} />
             </div>
-          )}
+          </Slot>)}
 
           {/* SOUVENIRS (photos, vidéos, stories) */}
-          {page==="gallery"&&(
+          {show("gallery")&&(<Slot {...slotP("gallery")}>
             <div style={{paddingBottom:BOTTOM_NAV_H+16}}>
               <GalleryPage me={me} posts={posts.filter(p=>!blockedIds.includes(p.user_id))} stories={stories.filter(x=>!blockedIds.includes(x.user_id))} activities={activities}
                 friendIds={followingIds} friendUsers={allUsers.filter(u=>friendIds.includes(u.id))} actions={postActions} focusPostId={focusPostId} onFocusDone={()=>setFocusPostId(null)} onOpenProfile={setProfileUser} onAddPost={handleAddPost} onDeletePost={handleDeletePost} onAddStory={handleAddStory} onDeleteStory={handleDeleteStory} t={t} />
             </div>
-          )}
+          </Slot>)}
 
           {/* AMIS : dans le profil */}
           {page==="friends"&&(
@@ -5230,12 +5334,12 @@ export default function App() {
           )}
 
           {/* MY PROFILE */}
-          {page==="profile"&&(
+          {show("profile")&&(<Slot {...slotP("profile")}>
             <div {...swipeBack(()=>setPage("home"))} style={{paddingBottom:BOTTOM_NAV_H+16}}>
               <MyProfilePage renderPeople={renderPeople} currentUser={me} onUpdate={updateCurrentUser} onBack={()=>setPage("home")} onGoSettings={()=>setPage("settings")} posts={posts} onDeletePost={handleDeletePost} onOpenProfile={setProfileUser} actions={postActions} stories={stories} onDeleteStory={handleDeleteStory}
                 friendsView={<FriendsPage currentUser={me} allUsers={allUsers} onOpenProfile={setProfileUser} onAcceptFriend={acceptFriendReq} onOpenDM={openDM} embedded t={t} />} t={t} />
             </div>
-          )}
+          </Slot>)}
 
           {/* SETTINGS */}
           {page==="settings"&&(
@@ -5247,13 +5351,13 @@ export default function App() {
 
         {/* DM — replaces everything */}
         {page==="dm"&&dmPartner&&(
-          <div {...swipeBack(()=>setPage("messages"),true)} style={{position:"fixed",inset:0,background:t.bg,zIndex:80,display:"flex",flexDirection:"column"}}>
+          <div {...dragBack(()=>setPage("messages"),"messages")} style={{position:"fixed",inset:0,background:t.bg,zIndex:80,display:"flex",flexDirection:"column"}}>
             <DMChat currentUser={currentUser} otherUser={dmPartner} messages={dmMessages} onSend={sendDM} onVoiceSend={sendVoiceDM} onSendMedia={sendMediaDM} onSendGif={sendGifDM} onStatus={sendStatus} partnerStatus={partnerStatus} onOpenProfile={()=>setProfileUser(dmPartner)} onBack={()=>setPage("messages")} onCall={v=>calls.start(dmPartner,v)} onPin={m=>api.pinMessage("dm",m.id,!m.pinned_at).then(()=>loadDMs(dmPartner.id)).catch(fail)} onUnsend={m=>api.unsendMessage("dm",m).then(()=>loadDMs(dmPartner.id)).catch(fail)} t={t} />
           </div>
         )}
 
         {page==="group"&&group&&(
-          <div {...swipeBack(()=>setPage("messages"),true)} style={{position:"fixed",inset:0,background:t.bg,zIndex:80,display:"flex",flexDirection:"column"}}>
+          <div {...dragBack(()=>setPage("messages"),"messages")} style={{position:"fixed",inset:0,background:t.bg,zIndex:80,display:"flex",flexDirection:"column"}}>
             <DMChat currentUser={currentUser} otherUser={{id:group.id,name:group.name,pseudo:""}} group={group} messages={groupMsgs}
               onSend={sendGroupText} onVoiceSend={sendGroupVoice} onSendMedia={sendGroupMedia} onSendGif={sendGroupGif} onStatus={sendGroupStatus} partnerStatus={groupStatus?.status||null} statusName={groupStatus?.name}
               onOpenProfile={u=>u&&setProfileUser(u)} onOpenInfo={()=>setShowGroupInfo(true)} onCall={v=>calls.startGroup(group,v)} onPin={m=>api.pinMessage("group",m.id,!m.pinned_at).then(()=>loadGroupMsgs(group.id)).catch(fail)} onCreatePoll={async(q,o)=>{ try { await api.createPoll("group",group.id,me0.id,q,o); loadGroupMsgs(group.id); refreshGroups(); } catch(e) { fail(e); } }} onUnsend={m=>api.unsendMessage("group",m).then(()=>{ loadGroupMsgs(group.id); refreshGroups(); }).catch(fail)} onBack={()=>setPage("messages")} t={t} />
