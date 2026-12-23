@@ -789,7 +789,7 @@ function SettingsPage({isPrivate=false, onTogglePrivate, savedCount=0, onOpenSav
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 23/12-E · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 23/12-F · Fait avec ♥</p>
     </div>
   );
 }
@@ -1780,7 +1780,7 @@ function ActivityDetail({activity,currentUser,onBack,onAccept,onReject,onSendMes
 // CREATE MODAL
 // ════════════════════════════════════════════════════════════════════════════════
 // ── Recherche de lieux précis : cinémas, restos, bars… (Photon/OpenStreetMap + Overpass, gratuits) ──
-function PlaceCore({ text, suppress, onText, onPick, center, c, autoFocus, placeholder, onOffline }) {
+function PlaceCore({ text, suppress, onText, onPick, center, c, autoFocus, placeholder, onOffline, chips = false }) {
   const [res, setRes] = useState([]);
   const [busy, setBusy] = useState(false);
   const [catId, setCatId] = useState(null);
@@ -1815,11 +1815,11 @@ function PlaceCore({ text, suppress, onText, onPick, center, c, autoFocus, place
     <div>
       <input value={text} autoFocus={autoFocus} onChange={e => { setCatId(null); onText(e.target.value); }} placeholder={placeholder || "Cherche un lieu : cinéma, restaurant, adresse, ville…"}
         style={{ width: "100%", padding: "11px 14px", borderRadius: 10, background: c.input, border: `1px solid ${c.border}`, color: c.text, fontSize: 15, fontFamily: F, outline: "none", boxSizing: "border-box" }} />
-      <div style={{ display: "flex", gap: 6, overflowX: "auto", padding: "8px 0 4px", WebkitOverflowScrolling: "touch" }} data-noswipe>
+      {chips && <div style={{ display: "flex", gap: 6, overflowX: "auto", padding: "8px 0 4px", WebkitOverflowScrolling: "touch" }} data-noswipe>
         {PLACE_CATS.map(cat => (
           <button key={cat.id} type="button" onClick={() => runCat(cat)} style={{ flexShrink: 0, padding: "6px 11px", borderRadius: 16, border: `1px solid ${catId === cat.id ? c.accent : c.border}`, background: catId === cat.id ? c.accent : "transparent", color: catId === cat.id ? "#fff" : c.text, fontFamily: F, fontSize: 13, cursor: "pointer" }}>{cat.icon} {cat.label}</button>
         ))}
-      </div>
+      </div>}
       {(busy || err) && <p style={{ margin: "4px 2px", fontSize: 12, color: c.text3, fontFamily: F }}>{busy ? "Recherche…" : err}</p>}
       {res.length > 0 && (
         <div style={{ marginTop: 6, background: c.bg, border: `1px solid ${c.border}`, borderRadius: 12, overflow: "hidden", maxHeight: 260, overflowY: "auto" }}>
@@ -1852,7 +1852,7 @@ function PlaceInput({ value, onText, onPick, onOffline, hasCoords, lat, lng, t }
           onPick={r => { setPicked(true); onPick(r.label, r.lat, r.lon); }} />
       </div>
       <p style={{ margin: "6px 2px 0", fontSize: 11, fontFamily: F, color: hasCoords ? "#AAEE00" : t.text3 }}>
-        {hasCoords ? "📍 Position confirmée sur la carte" : "Choisis une proposition pour placer le pin au bon endroit (ex. un cinéma précis : tape « cinéma » + ta ville, ou touche 🎬)"}
+        {hasCoords ? "📍 Position confirmée sur la carte" : "Choisis une proposition pour placer le pin au bon endroit (ex. « cinéma » + ta ville)"}
       </p>
     </div>
   );
@@ -3412,7 +3412,7 @@ function StoryEditor({ file, me, onCancel, onPublish, t, textStart, bgMode, frie
             <div style={{ width: 40, height: 4, borderRadius: 2, background: "rgba(255,255,255,0.3)", margin: "0 auto 12px" }} />
             <div style={{ textAlign: "center", fontWeight: 700, fontSize: 16, marginBottom: 10 }}>Ajouter un lieu</div>
             <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
-              <PlaceCore text={placeQ} onText={setPlaceQ} autoFocus c={{ input: "rgba(255,255,255,0.1)", border: "rgba(255,255,255,0.18)", text: "#fff", text3: "#a8a8a8", bg: "rgba(255,255,255,0.06)", accent: "#E8008A" }}
+              <PlaceCore chips text={placeQ} onText={setPlaceQ} autoFocus c={{ input: "rgba(255,255,255,0.1)", border: "rgba(255,255,255,0.18)", text: "#fff", text3: "#a8a8a8", bg: "rgba(255,255,255,0.06)", accent: "#E8008A" }}
                 onPick={r => addPill("📍 " + r.name)} />
             </div>
           </div>
