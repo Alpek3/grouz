@@ -789,7 +789,7 @@ function SettingsPage({isPrivate=false, onTogglePrivate, savedCount=0, onOpenSav
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 23/12-B · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 23/12-C · Fait avec ♥</p>
     </div>
   );
 }
@@ -5166,10 +5166,11 @@ export default function App() {
   const slotP = id => ({ id, cur: page === id, drag: peeks.length > 0 });
   const tabEl = id => scrollerRef.current?.querySelector(`[data-tab="${id}"]`);
   const tabIdx = TAB_ORDER.indexOf(page);
+  const nbrs = page === "settings" ? { prev: "profile", next: null } : tabIdx >= 0 ? { prev: TAB_ORDER[tabIdx - 1] || null, next: TAB_ORDER[tabIdx + 1] || null } : null;
   const pagerStart = e => {
     pg.s = null;
     const sc = scrollerRef.current;
-    if (!sc || !sc.contains(e.target) || pg.busy || tabIdx < 0 || showNotifs) return;
+    if (!sc || !sc.contains(e.target) || pg.busy || !nbrs || showNotifs) return;
     const x = e.touches[0].clientX, W = sc.clientWidth;
     if (e.target.closest?.(SWIPE_BLOCK)) return;
     if (page === "map" && e.target.closest?.(".leaflet-container") && x > 26 && x < W - 26) return;
@@ -5182,7 +5183,7 @@ export default function App() {
     if (!s.mode) {
       if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
       if (Math.abs(dx) > Math.abs(dy) * 1.3) {
-        s.mode = "h"; s.prev = TAB_ORDER[tabIdx - 1] || null; s.next = TAB_ORDER[tabIdx + 1] || null;
+        s.mode = "h"; s.prev = nbrs.prev; s.next = nbrs.next;
         setPeeks([s.prev, s.next].filter(Boolean));
         scrollerRef.current.style.overflowY = "hidden";
       } else { s.mode = "v"; return; }
@@ -5306,7 +5307,7 @@ export default function App() {
   // which pages show the bottom nav
   const showNav = !["dm","group"].includes(page);
   // pages that render inside the scrollable content area
-  const BOTTOM_NAV_H = 64;
+  const BOTTOM_NAV_H = 92;
   const TOP_BAR_H = 56;
 
   const inputStyle = {flex:1,padding:"11px 16px",borderRadius:12,background:t.input,border:`1px solid ${t.border}`,color:t.text,fontSize:14,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",outline:"none"};
@@ -5329,6 +5330,7 @@ export default function App() {
         .grouz-map-dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.92) saturate(0.7);}
         .grouz-map-dark.leaflet-container{background:#1b1b1f;}
         .leaflet-container{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif!important;}
+        .leaflet-bottom{margin-bottom:calc(92px + env(safe-area-inset-bottom, 0px));}
         .leaflet-control-zoom a{background:${t.navBg}!important;color:${t.text}!important;border-color:${t.border}!important;}
         .leaflet-bar{border:1px solid ${t.border}!important;border-radius:10px!important;overflow:hidden;}
       `}</style>
@@ -5482,11 +5484,11 @@ export default function App() {
           </Slot>)}
 
           {/* SETTINGS */}
-          {page==="settings"&&(
-            <div {...swipeBack(()=>setPage("profile"))} style={{paddingBottom:BOTTOM_NAV_H+16}}>
+          {show("settings")&&(<Slot {...slotP("settings")}>
+            <div style={{paddingBottom:BOTTOM_NAV_H+16}}>
               <SettingsPage isPrivate={!!me.is_private} onTogglePrivate={async()=>{ try { await api.updateProfile(me0.id,{is_private:!me.is_private}); await refreshMe(); } catch(e) { fail(e); } }} savedCount={posts.filter(p=>p.saves?.some(r=>r.user_id===me.id)).length} onOpenSaved={()=>setShowSaved(true)} onOpenPremium={()=>setShowPremium(true)} currentUser={me} darkMode={darkMode} onToggleDark={toggleDark} onLogout={handleLogout} onBack={()=>setPage("profile")} onChangePassword={()=>setShowPassword(true)} onOpenBlocked={()=>setShowBlocked(true)} onDeleteAccount={()=>setShowDelete(true)} blockedCount={blockedIds.length} t={t} />
             </div>
-          )}
+          </Slot>)}
         </div>
 
         {/* DM — replaces everything */}
@@ -5516,9 +5518,9 @@ export default function App() {
 
         {/* ── BOTTOM NAV BAR (Instagram style) ── */}
         {showNav&&(
-          <div style={{height:`calc(${BOTTOM_NAV_H}px + env(safe-area-inset-bottom, 0px))`,borderTop:`1px solid ${t.border}`,background:t.navBg,display:"flex",alignItems:"center",justifyContent:"space-around",padding:"0 8px env(safe-area-inset-bottom, 0px)",flexShrink:0,zIndex:60,position:"relative"}}>
-            {/* gradient top border */}
-            <div style={{position:"absolute",top:0,left:0,right:0,height:2,background:t.gradient,opacity:0.6}}/>
+          <div style={{position:"fixed",left:14,right:14,bottom:"calc(10px + env(safe-area-inset-bottom, 0px))",height:66,borderRadius:34,display:"flex",alignItems:"center",justifyContent:"space-around",padding:"0 6px",zIndex:60,
+            background:darkMode?"rgba(28,22,40,0.55)":"rgba(255,255,255,0.6)",backdropFilter:"blur(22px) saturate(180%)",WebkitBackdropFilter:"blur(22px) saturate(180%)",
+            border:`1px solid ${darkMode?"rgba(255,255,255,0.16)":"rgba(255,255,255,0.8)"}`,boxShadow:darkMode?"0 8px 30px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.12)":"0 8px 30px rgba(0,0,0,0.16), inset 0 1px 0 rgba(255,255,255,0.9)"}}>
             {NAV.map(({id,icon})=>{
               const active = page===id || (id==="profile"&&page==="friends");
               const isCreate = id==="create";
@@ -5526,16 +5528,14 @@ export default function App() {
                 <button
                   key={id}
                   onClick={()=>handleNavClick(id)}
-                  style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",background:"none",border:"none",cursor:"pointer",color:active?"#E8008A":t.text3,padding:"6px 0",gap:3,transition:"color 0.15s",position:"relative"}}
+                  style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",background:"none",border:"none",cursor:"pointer",color:active?"#E8008A":t.text3,padding:"4px 0",gap:2,transition:"color 0.15s",position:"relative",height:54,margin:"0 2px",borderRadius:27,WebkitTapHighlightColor:"transparent",
+                    ...(active&&!isCreate?{background:darkMode?"rgba(255,255,255,0.14)":"rgba(232,0,138,0.12)",boxShadow:"inset 0 1px 0 rgba(255,255,255,0.18)"}:{})}}
                 >
                   {icon(active)}
                   {!isCreate&&(
                     <span style={{fontSize:9,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",letterSpacing:"0.04em",color:active?"#E8008A":t.text3,fontWeight:active?700:400,marginTop:1}}>
                       {id==="home"?"Accueil":id==="messages"?"Messages":id==="map"?"Carte":id==="gallery"?"Souvenirs":"Profil"}
                     </span>
-                  )}
-                  {active&&!isCreate&&(
-                    <div style={{position:"absolute",top:0,left:"50%",transform:"translateX(-50%)",width:20,height:2,borderRadius:1,background:t.gradient}}/>
                   )}
                 </button>
               );
