@@ -942,7 +942,7 @@ function SettingsPage({glassOn=true, onToggleGlass, notifyNearby=true, onToggleN
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-L · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-M · Fait avec ♥</p>
     </div>
   );
 }
@@ -2541,11 +2541,9 @@ function MapPage({ activities, currentUser, onOpenActivity, userPos, onRequestLo
         <div ref={mapRef} style={{ position:"absolute", inset:0 }} />
 
         {/* Menu ⋯ : visibilité de ma position pour mes amis */}
-        <button onClick={()=>setMenu(m=>!m)} aria-label="Options de la carte" style={{ position:"absolute", top:8, right:8, zIndex:1001, width:44, height:44, background:"none", border:"none", padding:0, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", WebkitTapHighlightColor:"transparent" }}>
-          <svg width="30" height="30" viewBox="0 0 30 30" style={{ filter:"drop-shadow(0 1px 2px rgba(0,0,0,0.25))" }}>{[6,15,24].map(x=><circle key={x} cx={x} cy="15" r="3.1" fill="#1c1c1e" stroke="#fff" strokeWidth="1.6" paintOrder="stroke" />)}</svg>
-        </button>
+        
         {menu && (
-          <div style={{ position:"absolute", top:54, right:12, zIndex:1001, width:"min(280px, calc(100% - 24px))", ...GL(t,"sheet"), borderRadius:18, padding:14, fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif" }}>
+          <div style={{ position:"absolute", top:72, right:12, zIndex:1001, width:"min(280px, calc(100% - 24px))", ...GL(t,"sheet"), borderRadius:18, padding:14, fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif" }}>
             <div style={{ display:"flex", alignItems:"center", gap:12 }}>
               <div style={{ flex:1 }}>
                 <div style={{ fontSize:14, fontWeight:700, color:t.text }}>📍 Ma position visible</div>
@@ -2596,7 +2594,11 @@ function MapPage({ activities, currentUser, onOpenActivity, userPos, onRequestLo
         </div>
 
         {/* Legend overlay */}
-        <div style={{ position:"absolute", top:12, right:12, zIndex:1000, background:t.bg+"EE", backdropFilter:"blur(8px)", borderRadius:10, padding:"8px 12px", border:`1px solid ${t.border}` }}>
+        <div style={{ position:"absolute", top:12, right:12, zIndex:1001, display:"flex", alignItems:"center", gap:2 }}>
+        <button onClick={()=>setMenu(m=>!m)} aria-label="Options de la carte" style={{ width:34, height:48, background:"none", border:"none", padding:0, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", WebkitTapHighlightColor:"transparent" }}>
+          <svg width="22" height="34" viewBox="0 0 22 34" style={{ filter:"drop-shadow(0 1px 2px rgba(0,0,0,0.25))" }}>{[6,17,28].map(y=><circle key={y} cx="11" cy={y} r="3.1" fill="#1c1c1e" stroke="#fff" strokeWidth="1.6" paintOrder="stroke" />)}</svg>
+        </button>
+        <div style={{ background:t.bg+"EE", backdropFilter:"blur(8px)", borderRadius:10, padding:"8px 12px", border:`1px solid ${t.border}` }}>
           <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:4 }}>
             <div style={{ width:10, height:10, borderRadius:"50%", background:"#E8008A" }}/>
             <span style={{ fontSize:9, color:t.text2, fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif" }}>Sortie dispo</span>
@@ -2605,6 +2607,7 @@ function MapPage({ activities, currentUser, onOpenActivity, userPos, onRequestLo
             <div style={{ width:10, height:10, borderRadius:"50%", background:"#AAEE00" }}/>
             <span style={{ fontSize:9, color:t.text2, fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif" }}>Inscrit ✓</span>
           </div>
+        </div>
         </div>
       </div>
 
