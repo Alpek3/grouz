@@ -2197,9 +2197,9 @@ function MapPage({ activities, currentUser, onOpenActivity, userPos, onRequestLo
     });
 
     // Tuile selon le thème — style sombre ou clair
-    const tileUrl = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+    const tileUrl = `https://{s}.basemaps.cartocdn.com/rastertiles/${isDark?"dark_all":"voyager"}/{z}/{x}/{y}{r}.png`;
 
-    L.tileLayer(tileUrl, { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+    L.tileLayer(tileUrl, { maxZoom: 19, subdomains: "abcd", attribution: "© OpenStreetMap © CARTO" }).addTo(map);
     L.control.zoom({ position: "bottomright" }).addTo(map);
     L.control.attribution({ prefix: false }).addTo(map);
 
@@ -2320,8 +2320,8 @@ function MapPage({ activities, currentUser, onOpenActivity, userPos, onRequestLo
     
     const map = leafletRef.current;
     map.eachLayer(l => { if (l._url) map.removeLayer(l); });
-    const tileUrl = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-    L.tileLayer(tileUrl, { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+    const tileUrl = `https://{s}.basemaps.cartocdn.com/rastertiles/${isDark?"dark_all":"voyager"}/{z}/{x}/{y}{r}.png`;
+    L.tileLayer(tileUrl, { maxZoom: 19, subdomains: "abcd", attribution: "© OpenStreetMap © CARTO" }).addTo(map);
     mapRef.current?.classList.toggle("grouz-map-dark", isDark);
   }, [isDark, mapReady]);
 
@@ -2367,7 +2367,7 @@ function MapPage({ activities, currentUser, onOpenActivity, userPos, onRequestLo
 
         {/* Bouton "ma position" */}
         <button onClick={()=>{ if (userPos && leafletRef.current) leafletRef.current.flyTo([userPos.lat, userPos.lng], 12, { duration:0.8 }); else onRequestLocation(); }}
-          aria-label="Ma position" style={{ position:"absolute", right:10, bottom:84, zIndex:1000, width:40, height:40, borderRadius:"50%", background:t.bg+"F2", border:`1px solid ${t.border}`, color:userPos?"#3A8FE8":t.text3, fontSize:18, cursor:"pointer", boxShadow:"0 4px 14px rgba(0,0,0,0.3)" }}>◎</button>
+          aria-label="Ma position" style={{ position:"absolute", right:10, bottom:"calc(180px + env(safe-area-inset-bottom, 0px))", zIndex:1000, width:40, height:40, borderRadius:"50%", background:t.bg+"F2", border:`1px solid ${t.border}`, color:userPos?"#3A8FE8":t.text3, fontSize:18, cursor:"pointer", boxShadow:"0 4px 14px rgba(0,0,0,0.3)" }}>◎</button>
 
         {/* Counter overlay */}
         <div style={{ position:"absolute", bottom:12, left:12, zIndex:1000, background:t.bg+"EE", backdropFilter:"blur(8px)", borderRadius:10, padding:"6px 12px", border:`1px solid ${t.border}`, pointerEvents:"none" }}>
@@ -5462,7 +5462,6 @@ export default function App() {
         @media (max-width:768px){input,textarea,select{font-size:16px!important}}
         html,body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;}
         @keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
-        .grouz-map-dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.92) saturate(0.7);}
         .grouz-map-dark.leaflet-container{background:#1b1b1f;}
         .leaflet-container{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif!important;}
         .leaflet-bottom{margin-bottom:calc(92px + env(safe-area-inset-bottom, 0px));}
