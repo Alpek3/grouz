@@ -2165,13 +2165,53 @@ function guessLatLng(activity) {
 
 // Fonds de carte : Esri (sans clé). Pour passer à CARTO Voyager, colle ici la clé gratuite (carto.com/basemaps/apikey).
 const CARTO_KEY = "";
+// Recolore une tuile : autoroutes grises, petites routes gris clair, parcs verts, eau bleue, fond blanc
+function recolorTile(d) {
+  const lerp = (c, k) => [255 + (c[0] - 255) * k, 255 + (c[1] - 255) * k, 255 + (c[2] - 255) * k];
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), dl = mx - mn, l = (mx + mn) / 510;
+    if (l < 0.42) continue;                                   // texte et traits sombres : inchangés
+    const sat = mx === 0 ? 0 : dl / mx;
+    let h = 0;
+    if (dl) { h = mx === r ? ((g - b) / dl) % 6 : mx === g ? (b - r) / dl + 2 : (r - g) / dl + 4; h *= 60; if (h < 0) h += 360; }
+    let o = null;
+    if (sat < 0.07 && l > 0.86) o = [255 - (255 - r) * 0.2, 255 - (255 - g) * 0.2, 255 - (255 - b) * 0.2];   // fond beige → blanc
+    else if (h >= 5 && h < 68 && sat >= 0.12) {                // routes colorées → gris
+      const k = Math.min(1, (sat - 0.08) / 0.4);
+      o = lerp(h < 30 ? [140, 140, 148] : h < 44 ? [172, 172, 180] : [205, 205, 212], k);
+    }
+    else if (h >= 78 && h < 170 && sat >= 0.08) o = lerp([185, 228, 165], Math.min(1, sat / 0.18));          // parcs, forêts → vert
+    else if (h >= 180 && h < 265 && sat >= 0.1 && l > 0.6) o = lerp([150, 205, 245], Math.min(1, sat / 0.22));  // eau → bleu
+    if (o) { d[i] = o[0]; d[i + 1] = o[1]; d[i + 2] = o[2]; }
+  }
+}
 function addBaseLayers(L, map, isDark) {
   const at = "Tiles © Esri — © OpenStreetMap";
   if (CARTO_KEY) {
     L.tileLayer(`https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`, { maxZoom: 19, subdomains: "abcd", attribution: "© OpenStreetMap © CARTO" }).addTo(map);
-  } else {
-    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: at }).addTo(map);
+    return;
   }
+  const url = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
+  const Layer = L.GridLayer.extend({
+    createTile(coords, done) {
+      const c = document.createElement("canvas"); c.width = c.height = 256;
+      const src = L.Util.template(url, { z: coords.z, x: coords.x, y: coords.y });
+      const draw = (img, cors) => {
+        const ctx = c.getContext("2d"); ctx.drawImage(img, 0, 0);
+        if (cors) { try { const id = ctx.getImageData(0, 0, 256, 256); recolorTile(id.data); ctx.putImageData(id, 0, 0); } catch {} }
+        done(null, c);
+      };
+      const img = new Image(); img.crossOrigin = "anonymous";
+      img.onload = () => draw(img, true);
+      img.onerror = () => {                       // sans autorisation CORS : tuile d'origine, non recolorée
+        const p = new Image(); p.onload = () => draw(p, false); p.onerror = () => done(null, c); p.src = src;
+      };
+      img.src = src;
+      return c;
+    },
+  });
+  new Layer({ maxZoom: 19, attribution: at }).addTo(map);
 }
 function MapPage({ activities, currentUser, onOpenActivity, userPos, onRequestLocation, viewRef, friendLocs = [], friendShare = false, onToggleFriendShare, onOpenProfile, t }) {
   const mapRef = useRef(null);
@@ -5547,7 +5587,6 @@ export default function App() {
         html,body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;}
         @keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
         .leaflet-container{background:#fff;}
-        .leaflet-tile-pane{filter:saturate(1.5) brightness(1.08) contrast(1.03);}
         .leaflet-container{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif!important;}
         .leaflet-bottom{margin-bottom:calc(92px + env(safe-area-inset-bottom, 0px));}
         .leaflet-control-zoom a{background:${t.navBg}!important;color:${t.text}!important;border-color:${t.border}!important;}
