@@ -944,7 +944,7 @@ function SettingsPage({glassOn=true, onToggleGlass, notifyNearby=true, onToggleN
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-O · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-Q · Fait avec ♥</p>
     </div>
   );
 }
@@ -1001,17 +1001,32 @@ function useVoiceRecorder() {
   const startedAtRef = useRef(0);
   const mimeRef = useRef(null);
 
-  const releaseMic = () => { streamRef.current?.getTracks().forEach(t => t.stop()); streamRef.current = null; };
+  const acRef = useRef(null);
+  const releaseMic = () => { streamRef.current?.getTracks().forEach(t => t.stop()); streamRef.current = null; try { acRef.current?.close(); } catch {} acRef.current = null; };
 
   // Démarre l'enregistrement. Renvoie true si le micro est prêt.
   const start = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: AUDIO_HQ });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: AUDIO_REC });
       streamRef.current = stream;
+      // volume régulier, sans saturation : compresseur doux + gain + limiteur (repli sur le micro brut si indisponible)
+      let recStream = stream;
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext, ctx = new AC();
+        if (ctx.state !== "running") { try { await ctx.resume(); } catch {} }
+        if (ctx.state === "running") {
+          const src = ctx.createMediaStreamSource(stream), comp = ctx.createDynamicsCompressor(), gain = ctx.createGain(), lim = ctx.createDynamicsCompressor(), dst = ctx.createMediaStreamDestination();
+          comp.threshold.value = -30; comp.knee.value = 24; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.2;
+          gain.gain.value = 1.5;
+          lim.threshold.value = -6; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.1;
+          src.connect(comp); comp.connect(gain); gain.connect(lim); lim.connect(dst);
+          recStream = dst.stream; acRef.current = ctx;
+        } else { try { ctx.close(); } catch {} }
+      } catch {}
       // mp4/AAC se lit partout (iPhone compris) ; webm en secours
       const mime = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find(m => window.MediaRecorder?.isTypeSupported?.(m));
       mimeRef.current = mime;
-      const mr = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 128000 });
+      const mr = new MediaRecorder(recStream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 128000 });
       chunksRef.current = [];
       mr.ondataavailable = e => { if (e.data.size > 0) chunksRef.current.push(e.data); };
       mr.start();
@@ -3157,7 +3172,9 @@ const MoreIcon = ({ size=22, color="currentColor" }) => (
 );
 
 // ── Qualité audio / vidéo ──
-const AUDIO_HQ = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, sampleRate: 48000 };
+// Appels : traitement de la voix (anti-écho) nécessaire. Enregistrements (vocaux, stories) : micro « brut », sans traitement qui déforme la voix.
+const AUDIO_HQ = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, sampleRate: { ideal: 48000 } };
+const AUDIO_REC = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1, sampleRate: { ideal: 48000 } };
 // Opus : débit plus élevé, mono, correction d'erreurs activée → voix nettes même avec un réseau moyen
 function tuneOpus(sdp) {
   if (!sdp) return sdp;
@@ -3165,8 +3182,8 @@ function tuneOpus(sdp) {
   let out = sdp;
   for (const pt of pts) {
     out = out.replace(new RegExp(`a=fmtp:${pt} ([^\\r\\n]*)`), (m, params) => {
-      const keep = params.split(";").filter(x => x && !/^(maxaveragebitrate|stereo|sprop-stereo|useinbandfec|usedtx|cbr)=/.test(x.trim()));
-      return `a=fmtp:${pt} ${[...keep, "maxaveragebitrate=96000", "stereo=0", "sprop-stereo=0", "useinbandfec=1", "usedtx=0"].join(";")}`;
+      const keep = params.split(";").filter(x => x && !/^(maxaveragebitrate|maxplaybackrate|sprop-maxcapturerate|minptime|stereo|sprop-stereo|useinbandfec|usedtx|cbr)=/.test(x.trim()));
+      return `a=fmtp:${pt} ${[...keep, "maxaveragebitrate=96000", "maxplaybackrate=48000", "sprop-maxcapturerate=48000", "stereo=0", "sprop-stereo=0", "useinbandfec=1", "usedtx=0", "minptime=10"].join(";")}`;
     });
   }
   return out;
@@ -3406,7 +3423,7 @@ function StoryCamera({ onClose, onFile, onTextStory }) {
     if (!navigator.mediaDevices?.getUserMedia) { setErr("no-camera"); return; }
     const video = { facingMode: { ideal: m }, width: { ideal: 1440 }, height: { ideal: 1920 }, aspectRatio: { ideal: 3 / 4 } };
     let s = null;
-    try { s = await navigator.mediaDevices.getUserMedia({ video, audio: AUDIO_HQ }); }
+    try { s = await navigator.mediaDevices.getUserMedia({ video, audio: { ...AUDIO_REC, autoGainControl: true } }); }
     catch { try { s = await navigator.mediaDevices.getUserMedia({ video }); } catch (e) { setErr(e?.name || "denied"); return; } }
     if (!alive.current) { s.getTracks().forEach(tr => tr.stop()); return; }
     stream.current = s; setErr(null);
@@ -3971,6 +3988,7 @@ function StoryViewer({ groups, startGroup, me, onClose, onDelete, actions, t }) 
   const [votes, setVotes] = useState([]), [burst, setBurst] = useState(null);
   const elapsed = useRef(0);
   const [ad, setAd] = useState(null), crossed = useRef(0);
+  useEffect(() => { voiceSpeaker(true); return () => { voiceSpeaker(false); }; }, []);
   const vref = useRef(null), aref = useRef(null);
   const group = groups[gi]; const story = group?.items[si];
   const next = useCallback(() => {
@@ -5277,6 +5295,7 @@ export default function App() {
   const [page, setPage] = useState("home"); // home | detail | profile | friends | settings | dm | map | notifs
   useEffect(()=>{ if (me0 && (page==="gallery"||page==="profile"||page==="friends")) { refreshPosts(); refreshStories(); } },[page, me0?.id]);
   useEffect(()=>{ const h = e => { const a = e.detail?.action; if (a === "premium") setShowPremium(true); else setPage("settings"); }; window.addEventListener("grouz:ad-action", h); return ()=>window.removeEventListener("grouz:ad-action", h); },[]);
+  useEffect(()=>{ setRatingStats({}); setRatingPending([]); setRatingMine({}); },[me0?.id]);   // changement de compte : on repart de zéro
   useEffect(()=>{ if (me0) refreshRatings(); },[page, profileUser?.id, me0?.id]);
   useEffect(()=>{
     if (!me0 || page!=="map") return;
