@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import * as api from "./api";
 import * as billing from "./billing";
@@ -942,7 +942,7 @@ function SettingsPage({glassOn=true, onToggleGlass, notifyNearby=true, onToggleN
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-I · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-J · Fait avec ♥</p>
     </div>
   );
 }
@@ -2989,6 +2989,83 @@ const SEEN_KEY = "grouz_seen_stories";
 const readSeen = () => { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || "{}"); } catch { return {}; } };
 const writeSeen = (id) => { try { const s = readSeen(); s[id] = 1; localStorage.setItem(SEEN_KEY, JSON.stringify(s)); } catch {} };
 const MAX_IMG = 15 * 1024 * 1024, MAX_VID = 50 * 1024 * 1024;
+const needsTrim = (f) => !!f && (f.type || "").startsWith("video") && f.size > MAX_VID;
+// Vidéo trop lourde pour une story : on choisit un passage (30 s max) en faisant glisser, puis on le ré-encode
+function StoryTrim({ file, onCancel, onDone }) {
+  const F = "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  const MAXW = 30;
+  const url = useMemo(() => URL.createObjectURL(file), [file]);
+  const vref = useRef(null), track = useRef(null), drag = useRef(null), stop = useRef(false);
+  const [dur, setDur] = useState(0), [start, setStart] = useState(0), [busy, setBusy] = useState(false), [prog, setProg] = useState(0), [err, setErr] = useState("");
+  useEffect(() => () => URL.revokeObjectURL(url), [url]);
+  const win = Math.min(MAXW, dur || MAXW);
+  const fmt = (x) => { x = Math.max(0, Math.round(x)); return Math.floor(x / 60) + ":" + String(x % 60).padStart(2, "0"); };
+  const onMeta = () => { const v = vref.current; if (v && isFinite(v.duration)) setDur(v.duration); else setErr("Impossible de lire la durée de cette vidéo."); };
+  // aperçu en boucle sur le passage choisi
+  useEffect(() => { const v = vref.current; if (!v || !dur) return; v.currentTime = start; v.play().catch(() => {}); }, [start, dur]);
+  const onTime = () => { const v = vref.current; if (v && !busy && v.currentTime >= start + win - 0.05) v.currentTime = start; };
+  const setFromX = (x, center) => {
+    const r = track.current.getBoundingClientRect(), f = Math.min(1, Math.max(0, (x - r.left) / r.width)) * dur;
+    setStart(Math.min(Math.max(0, dur - win), Math.max(0, center ? f - win / 2 : f)));
+  };
+  const down = (e) => { if (busy) return; e.currentTarget.setPointerCapture?.(e.pointerId); const r = track.current.getBoundingClientRect(); drag.current = { x: e.clientX, s: start, w: r.width }; };
+  const move = (e) => { const d = drag.current; if (!d) return; const ns = d.s + (e.clientX - d.x) / d.w * dur; setStart(Math.min(Math.max(0, dur - win), Math.max(0, ns))); };
+  const up = () => { drag.current = null; };
+  const exportClip = async () => {
+    setBusy(true); setErr(""); setProg(0); stop.current = false;
+    let ac = null;
+    try {
+      const v = document.createElement("video"); v.src = url; v.playsInline = true; v.preload = "auto"; v.crossOrigin = "anonymous";
+      await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error("lecture")); });
+      const k = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight));
+      const W = Math.round(v.videoWidth * k / 2) * 2, H = Math.round(v.videoHeight * k / 2) * 2;
+      const c = document.createElement("canvas"); c.width = W; c.height = H; const ctx = c.getContext("2d");
+      const out = c.captureStream(30);
+      try { ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume(); const src = ac.createMediaElementSource(v), dst = ac.createMediaStreamDestination(); src.connect(dst); dst.stream.getAudioTracks().forEach(tr => out.addTrack(tr)); } catch {}
+      const type = ["video/mp4", "video/webm;codecs=vp9,opus", "video/webm"].find(x => window.MediaRecorder && MediaRecorder.isTypeSupported?.(x));
+      const rec = new MediaRecorder(out, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: Math.min(8e6, Math.floor(40e6 * 8 / win)), audioBitsPerSecond: 128000 });
+      const parts = []; rec.ondataavailable = e => { if (e.data?.size) parts.push(e.data); };
+      const done = new Promise(res => { rec.onstop = res; });
+      v.currentTime = start; await v.play(); rec.start(500);
+      await new Promise(res => {
+        const tick = () => {
+          if (stop.current || v.ended || v.currentTime >= start + win) return res();
+          ctx.drawImage(v, 0, 0, W, H); setProg(Math.min(1, (v.currentTime - start) / win)); requestAnimationFrame(tick);
+        }; tick();
+      });
+      v.pause(); if (rec.state !== "inactive") rec.stop(); await done;
+      if (stop.current) { setBusy(false); return; }
+      const mime = String(rec.mimeType || type || "video/webm").split(";")[0];
+      const blob = new Blob(parts, { type: mime });
+      if (blob.size > MAX_VID) throw new Error("trop lourd");
+      onDone(new File([blob], "story." + (mime.includes("mp4") ? "mp4" : "webm"), { type: mime }));
+    } catch (e) { setErr("Impossible de préparer cette vidéo sur cet appareil. Essaie une vidéo plus courte."); setBusy(false); }
+    finally { try { ac?.close(); } catch {} }
+  };
+  return (
+    <div style={{position:"fixed",inset:0,zIndex:2100,background:"#000",color:"#fff",fontFamily:F,display:"flex",flexDirection:"column",padding:"calc(12px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px))"}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:10}}>
+        <button onClick={()=>{ stop.current = true; onCancel(); }} style={{background:"none",border:"none",color:"#fff",fontSize:15,fontFamily:F,cursor:"pointer",padding:6}}>Annuler</button>
+        <div style={{fontSize:15,fontWeight:700}}>Choisis le passage</div>
+        <div style={{width:60}} />
+      </div>
+      <div style={{flex:1,minHeight:0,display:"flex",alignItems:"center",justifyContent:"center",position:"relative"}}>
+        <video ref={vref} src={url} muted playsInline onLoadedMetadata={onMeta} onTimeUpdate={onTime} style={{maxWidth:"100%",maxHeight:"100%",borderRadius:12,background:"#111",opacity:busy?0.35:1}} />
+        {busy && <div style={{position:"absolute",textAlign:"center",fontSize:14}}><div style={{fontSize:30,fontWeight:800}}>{Math.round(prog*100)} %</div>Préparation… reste dans l'app</div>}
+      </div>
+      <div style={{fontSize:13,opacity:0.85,textAlign:"center",margin:"12px 0 8px"}}>Ta vidéo est trop lourde ({Math.round(file.size/1048576)} Mo, max 50 Mo). Fais glisser pour choisir {Math.round(win)} s à garder.</div>
+      {dur>0 && (
+        <div ref={track} onPointerDown={e=>{ if (e.target === e.currentTarget) setFromX(e.clientX, true); }} style={{position:"relative",height:54,borderRadius:10,background:"rgba(255,255,255,0.14)",touchAction:"none",margin:"4px 0 6px"}}>
+          <div onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+            style={{position:"absolute",top:-3,bottom:-3,left:`${start/dur*100}%`,width:`${win/dur*100}%`,minWidth:36,border:"3px solid #AAEE00",borderRadius:12,background:"rgba(170,238,0,0.18)",boxSizing:"border-box",cursor:"grab"}} />
+        </div>
+      )}
+      <div style={{display:"flex",justifyContent:"space-between",fontSize:12,opacity:0.8,marginBottom:12}}><span>{fmt(start)} → {fmt(start+win)}</span><span>Durée totale {fmt(dur)}</span></div>
+      {err && <div style={{color:"#ff8a8a",fontSize:13,textAlign:"center",marginBottom:8}}>{err}</div>}
+      <button disabled={busy||!dur} onClick={exportClip} style={{padding:"14px",borderRadius:14,border:"none",background:"linear-gradient(135deg,#E8008A,#7B00C8)",color:"#fff",fontSize:16,fontWeight:700,fontFamily:F,cursor:"pointer",opacity:(busy||!dur)?0.5:1}}>{busy?"Préparation…":"Utiliser ce passage"}</button>
+    </div>
+  );
+}
 const checkMedia = (f) => {
   if (!f) return "Aucun fichier.";
   const vid = (f.type || "").startsWith("video"), img = (f.type || "").startsWith("image");
@@ -3371,8 +3448,9 @@ function StoryCamera({ onClose, onFile, onTextStory }) {
     if (!down.current) return; down.current = false; clearTimeout(holdTimer.current);
     if (recRef.current?.state === "recording") stopRec(); else countdown();
   };
-  const openGallery = async () => { const r = await pickFromGallery(); if (r.file) { const m = checkMedia(r.file); if (m) alert(m); else onFile(r.file); } else if (r.fallback) galleryInput.current?.click(); };
-  const pickGallery = (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const m = checkMedia(f); if (m) { alert(m); return; } onFile(f); };
+  const [trim, setTrim] = useState(null);
+  const openGallery = async () => { const r = await pickFromGallery(); if (r.file && needsTrim(r.file)) { setTrim(r.file); return; } if (r.file) { const m = checkMedia(r.file); if (m) alert(m); else onFile(r.file); } else if (r.fallback) galleryInput.current?.click(); };
+  const pickGallery = (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; if (needsTrim(f)) { setTrim(f); return; } const m = checkMedia(f); if (m) { alert(m); return; } onFile(f); };
 
   const R = 40, C = 2 * Math.PI * R;
   const round = { width: 46, height: 46, borderRadius: "50%", background: "rgba(40,40,40,0.55)", border: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 0 };
@@ -3384,6 +3462,7 @@ function StoryCamera({ onClose, onFile, onTextStory }) {
       <video ref={vref} playsInline muted autoPlay style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", transform: `${facing === "user" ? "scaleX(-1) " : ""}${digital ? `scale(${zoom})` : ""}`, opacity: ready ? 1 : 0 }} />
       <div onPointerDown={pvDown} onPointerMove={pvMove} onPointerUp={pvUp} onPointerCancel={pvUp} style={{ position: "absolute", inset: 0 }} />
       <input ref={galleryInput} type="file" accept="image/*,video/*" onChange={pickGallery} style={{ display: "none" }} />
+      {trim && <StoryTrim file={trim} onCancel={()=>setTrim(null)} onDone={f=>{ setTrim(null); onFile(f); }} />}
       {screenFlash && <div style={{ position: "absolute", inset: 0, background: "#fff", zIndex: 5, opacity: 0.92, pointerEvents: "none" }} />}
       {err && (
         <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, padding: 30, textAlign: "center", color: "#fff" }}>
