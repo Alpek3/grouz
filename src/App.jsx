@@ -891,7 +891,7 @@ function SettingsPage({glassOn=true, onToggleGlass, isPrivate=false, onTogglePri
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-A · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-B · Fait avec ♥</p>
     </div>
   );
 }
@@ -2163,7 +2163,20 @@ function guessLatLng(activity) {
   return [46.5 + (seed%20)/10 - 1, 2.3 + (seed%13)/10 - 0.6];
 }
 
-function MapPage({ activities, currentUser, onOpenActivity, userPos, onRequestLocation, viewRef, t }) {
+// Fonds de carte : Esri (sans clé). Pour passer à CARTO Voyager, colle ici la clé gratuite (carto.com/basemaps/apikey).
+const CARTO_KEY = "";
+function addBaseLayers(L, map, isDark) {
+  const at = "Tiles © Esri — © OpenStreetMap";
+  if (CARTO_KEY) {
+    L.tileLayer(`https://{s}.basemaps.cartocdn.com/rastertiles/${isDark ? "dark_all" : "voyager"}/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`, { maxZoom: 19, subdomains: "abcd", attribution: "© OpenStreetMap © CARTO" }).addTo(map);
+  } else if (isDark) {
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 16, attribution: at }).addTo(map);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 16, attribution: at }).addTo(map);
+  } else {
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: at }).addTo(map);
+  }
+}
+function MapPage({ activities, currentUser, onOpenActivity, userPos, onRequestLocation, viewRef, friendLocs = [], friendShare = false, onToggleFriendShare, onOpenProfile, t }) {
   const mapRef = useRef(null);
   const leafletRef = useRef(null);
   const markersRef = useRef([]);
@@ -2173,6 +2186,8 @@ function MapPage({ activities, currentUser, onOpenActivity, userPos, onRequestLo
   const meMarkerRef = useRef(null);
   const centeredRef = useRef(!!userPos || !!viewRef?.current?.center);
   const [filterCat, setFilterCat] = useState("Tous");
+  const [friendSel, setFriendSel] = useState(null), [menu, setMenu] = useState(false);
+  const friendMarkersRef = useRef([]);
   const [mapReady] = useState(true);
   const firstFilterRef = useRef(true);
   useEffect(()=>{ if (firstFilterRef.current) { firstFilterRef.current = false; return; } setSelected(null); setClusterList(null); },[filterCat]);
@@ -2195,18 +2210,17 @@ function MapPage({ activities, currentUser, onOpenActivity, userPos, onRequestLo
       zoomControl: false,
       attributionControl: false,
     });
+    L.control.attribution({ prefix: false, position: "bottomleft" }).addTo(map);
 
     // Tuile selon le thème — style sombre ou clair
-    const tileUrl = `https://{s}.basemaps.cartocdn.com/rastertiles/${isDark?"dark_all":"voyager"}/{z}/{x}/{y}{r}.png`;
-
-    L.tileLayer(tileUrl, { maxZoom: 19, subdomains: "abcd", attribution: "© OpenStreetMap © CARTO" }).addTo(map);
+    addBaseLayers(L, map, isDark);
     L.control.zoom({ position: "bottomright" }).addTo(map);
     L.control.attribution({ prefix: false }).addTo(map);
 
     leafletRef.current = map;
     map.on("zoomend", () => renderRef.current && renderRef.current());
     map.on("moveend", () => { if (viewRef) { const c = map.getCenter(); viewRef.current = { ...viewRef.current, center: [c.lat, c.lng], zoom: map.getZoom() }; } });
-    map.on("click", () => { setSelected(null); setClusterList(null); });
+    map.on("click", () => { setSelected(null); setClusterList(null); setFriendSel(null); setMenu(false); });
     mapRef.current.classList.toggle("grouz-map-dark", isDark);
     setTimeout(()=>map.invalidateSize(),150);
     const ro = new ResizeObserver(()=>map.invalidateSize());
@@ -2231,6 +2245,27 @@ function MapPage({ activities, currentUser, onOpenActivity, userPos, onRequestLo
     }).addTo(map);
     if (!centeredRef.current) { centeredRef.current = true; map.setView([userPos.lat, userPos.lng], 11); }
   }, [userPos?.lat, userPos?.lng, mapReady]);
+
+  // Amis visibles sur la carte : pastille ronde avec leur photo
+  const fsig = friendLocs.map(f => `${f.user_id}:${f.lat}:${f.lng}`).join("|");
+  useEffect(() => {
+    const map = leafletRef.current; if (!map) return;
+    friendMarkersRef.current.forEach(m => m.remove()); friendMarkersRef.current = [];
+    friendLocs.forEach(f => {
+      const u = f.user; if (!u) return;
+      const wrap = document.createElement("div");
+      wrap.style.cssText = "width:50px;height:50px;border-radius:50%;padding:3px;background:linear-gradient(135deg,#E8008A,#7B00C8);box-shadow:0 4px 14px rgba(0,0,0,.4);box-sizing:border-box";
+      const inner = document.createElement("div");
+      inner.style.cssText = "width:100%;height:100%;border-radius:50%;border:2px solid #fff;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:#fff;font:700 18px -apple-system,sans-serif;background-size:cover;background-position:center;background-color:" + (u.avatarColor || "#7B00C8");
+      if (u.avatar) inner.style.backgroundImage = `url("${String(u.avatar).replace(/"/g, "%22")}")`; else inner.textContent = (u.pseudo || u.name || "?").slice(0, 1).toUpperCase();
+      wrap.appendChild(inner);
+      const mk = L.marker([f.lat, f.lng], { icon: L.divIcon({ className: "", html: wrap, iconSize: [50, 50], iconAnchor: [25, 25] }), zIndexOffset: 500 }).addTo(map);
+      mk.on("click", e => { L.DomEvent.stopPropagation(e); setSelected(null); setClusterList(null); setFriendSel(f); });
+      friendMarkersRef.current.push(mk);
+    });
+    return () => { friendMarkersRef.current.forEach(m => m.remove()); friendMarkersRef.current = []; };
+  }, [fsig, mapReady]);
+  useEffect(() => { if (friendSel && !friendLocs.some(f => f.user_id === friendSel.user_id)) setFriendSel(null); }, [fsig]);
 
   // Pins + regroupement par zone (recalculé à chaque zoom)
   const sig = filtered.map(a => `${a.id}:${a.accepted?.length}:${a.maxPeople}:${a.lat}`).join("|") + currentUser.id;
@@ -2320,8 +2355,7 @@ function MapPage({ activities, currentUser, onOpenActivity, userPos, onRequestLo
     
     const map = leafletRef.current;
     map.eachLayer(l => { if (l._url) map.removeLayer(l); });
-    const tileUrl = `https://{s}.basemaps.cartocdn.com/rastertiles/${isDark?"dark_all":"voyager"}/{z}/{x}/{y}{r}.png`;
-    L.tileLayer(tileUrl, { maxZoom: 19, subdomains: "abcd", attribution: "© OpenStreetMap © CARTO" }).addTo(map);
+    addBaseLayers(L, map, isDark);
     mapRef.current?.classList.toggle("grouz-map-dark", isDark);
   }, [isDark, mapReady]);
 
@@ -2352,6 +2386,36 @@ function MapPage({ activities, currentUser, onOpenActivity, userPos, onRequestLo
           </div>
         )}
         <div ref={mapRef} style={{ position:"absolute", inset:0 }} />
+
+        {/* Menu ⋯ : visibilité de ma position pour mes amis */}
+        <button onClick={()=>setMenu(m=>!m)} aria-label="Options de la carte" style={{ position:"absolute", top:12, right:12, zIndex:1001, width:40, height:40, borderRadius:"50%", ...GL(t,"bar"), color:t.text, fontSize:20, fontWeight:900, cursor:"pointer", padding:0, display:"flex", alignItems:"center", justifyContent:"center", letterSpacing:1 }}>•••</button>
+        {menu && (
+          <div style={{ position:"absolute", top:58, right:12, zIndex:1001, width:"min(280px, calc(100% - 24px))", ...GL(t,"sheet"), borderRadius:18, padding:14, fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif" }}>
+            <div style={{ display:"flex", alignItems:"center", gap:12 }}>
+              <div style={{ flex:1 }}>
+                <div style={{ fontSize:14, fontWeight:700, color:t.text }}>📍 Ma position visible</div>
+                <div style={{ fontSize:12, color:t.text3, marginTop:2, lineHeight:1.35 }}>{friendShare ? "Tes amis te voient sur la carte tant que l'app est ouverte." : "Personne ne voit où tu es."}</div>
+              </div>
+              <div onClick={()=>onToggleFriendShare?.()} role="switch" aria-checked={friendShare} style={{ width:50, height:30, borderRadius:15, background:friendShare?"#2DBE60":t.bg3, position:"relative", cursor:"pointer", flexShrink:0, transition:"background .2s" }}>
+                <div style={{ position:"absolute", top:3, left:friendShare?23:3, width:24, height:24, borderRadius:"50%", background:"#fff", boxShadow:"0 2px 6px rgba(0,0,0,.3)", transition:"left .2s" }} />
+              </div>
+            </div>
+            <div style={{ fontSize:11, color:t.text3, marginTop:10, lineHeight:1.4 }}>Seuls tes amis acceptés peuvent te voir. Tu peux couper à tout moment : ta position est alors effacée.</div>
+          </div>
+        )}
+        {/* Fiche d'un ami touché sur la carte */}
+        {friendSel && friendSel.user && (
+          <div style={{ position:"absolute", top:12, left:12, zIndex:1000, maxWidth:"min(250px, calc(100% - 150px))", display:"flex", alignItems:"center", gap:10, ...GL(t,"sheet"), borderRadius:16, padding:"8px 10px" }}>
+            <div onClick={()=>onOpenProfile?.(friendSel.user)} style={{ display:"flex", alignItems:"center", gap:10, flex:1, minWidth:0, cursor:"pointer" }}>
+              <Avatar user={friendSel.user} size={36} t={t} />
+              <div style={{ minWidth:0 }}>
+                <div style={{ fontSize:13, fontWeight:700, color:t.text, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{friendSel.user.name || friendSel.user.pseudo}</div>
+                <div style={{ fontSize:10, color:t.text3 }}>{agoLabel(friendSel.updated_at)} · voir le profil</div>
+              </div>
+            </div>
+            <button onClick={()=>setFriendSel(null)} style={{ width:22, height:22, borderRadius:"50%", background:t.bg3, border:`1px solid ${t.border}`, color:t.text3, cursor:"pointer", fontSize:10, flexShrink:0, padding:0 }}>✕</button>
+          </div>
+        )}
 
         {/* Mini-fiche de la sortie sélectionnée (haut gauche) : un clic ouvre la fiche complète */}
         {selected && (
@@ -4909,6 +4973,11 @@ export default function App() {
   const [page, setPage] = useState("home"); // home | detail | profile | friends | settings | dm | map | notifs
   useEffect(()=>{ if (me0 && (page==="gallery"||page==="profile"||page==="friends")) { refreshPosts(); refreshStories(); } },[page, me0?.id]);
   useEffect(()=>{ if (me0) refreshRatings(); },[page, profileUser?.id, me0?.id]);
+  useEffect(()=>{
+    if (!me0 || page!=="map") return;
+    let on = true; const load = () => api.listFriendLocations().then(r=>{ if (on) setFriendLocsRaw(r); }).catch(()=>{});
+    load(); const iv = setInterval(load, 20000); return ()=>{ on=false; clearInterval(iv); };
+  },[page, me0?.id]);
   useEffect(()=>{ const f=()=>{ if (document.visibilityState==="visible" && me0 && (page==="gallery"||page==="profile")) refreshPosts(); }; document.addEventListener("visibilitychange",f); return ()=>document.removeEventListener("visibilitychange",f); },[page, me0?.id]);
   const [selectedId, setSelectedId] = useState(null);
   const [detailBack, setDetailBack] = useState("home");
@@ -4968,6 +5037,24 @@ export default function App() {
   const [nearLoading, setNearLoading] = useState(false);
   const [sharing, setSharing] = useState(()=>LS.get("grouz_share",true));
   const [locVersion, setLocVersion] = useState(0);
+  const [friendShare, setFriendShare] = useState(()=>LS.get("gz_friend_share",false));
+  const [friendLocsRaw, setFriendLocsRaw] = useState([]);
+  const lastPush = useRef(0);
+  // je publie ma position (amis uniquement) tant que l'option est active et l'app ouverte
+  useEffect(()=>{
+    if (!me0 || !friendShare || !navigator.geolocation) return;
+    const id = navigator.geolocation.watchPosition(pos=>{
+      const n = Date.now(); if (n - lastPush.current < 25000) return; lastPush.current = n;
+      api.saveFriendLocation(me0.id, Math.round(pos.coords.latitude*1e4)/1e4, Math.round(pos.coords.longitude*1e4)/1e4).catch(console.error);
+    }, ()=>{}, { enableHighAccuracy:true, maximumAge:15000, timeout:20000 });
+    return ()=>navigator.geolocation.clearWatch(id);
+  },[me0?.id, friendShare]);
+  const toggleFriendShare = async () => {
+    if (friendShare) { try { await api.removeFriendLocation(me0.id); } catch(e) { return fail(e); } setFriendShare(false); LS.set("gz_friend_share",false); return; }
+    if (!window.confirm("Montrer ta position en direct à tes amis sur la carte ?\n\nSeuls tes amis acceptés pourront te voir, tant que l'app est ouverte. Tu peux couper à tout moment.")) return;
+    lastPush.current = 0; setFriendShare(true); LS.set("gz_friend_share",true);
+  };
+  const friendLocs = friendLocsRaw.filter(l=>l.user_id!==me0?.id && friendIds.includes(l.user_id)).map(l=>({ ...l, user: allUsers.find(u=>u.id===l.user_id) })).filter(l=>l.user);
 
   // Enregistre une position ARRONDIE (~1 km) + la ville, visible seulement par soi
   const shareMyZone = async (lat, lng) => {
@@ -5466,6 +5553,7 @@ export default function App() {
         .leaflet-container{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif!important;}
         .leaflet-bottom{margin-bottom:calc(92px + env(safe-area-inset-bottom, 0px));}
         .leaflet-control-zoom a{background:${t.navBg}!important;color:${t.text}!important;border-color:${t.border}!important;}
+        .leaflet-control-attribution{font-size:9px!important;background:transparent!important;color:#777!important;}
         .leaflet-bar{border:1px solid ${t.border}!important;border-radius:10px!important;overflow:hidden;}
       `}</style>
 
@@ -5582,7 +5670,7 @@ export default function App() {
           {/* MAP */}
           {show("map")&&(<Slot {...slotP("map")}>
             <div style={{position:"absolute",inset:0,display:"flex",flexDirection:"column",paddingTop:"calc(62px + env(safe-area-inset-top, 0px))",boxSizing:"border-box"}}>
-              <MapPage activities={activities} currentUser={currentUser} userPos={userPos} onRequestLocation={requestLocation} viewRef={mapViewRef} onOpenActivity={(a)=>{ setSelected(a); setDetailBack("map"); setPage("detail"); }} t={t} />
+              <MapPage activities={activities} currentUser={currentUser} userPos={userPos} onRequestLocation={requestLocation} viewRef={mapViewRef} onOpenActivity={(a)=>{ setSelected(a); setDetailBack("map"); setPage("detail"); }} friendLocs={friendLocs} friendShare={friendShare} onToggleFriendShare={toggleFriendShare} onOpenProfile={setProfileUser} t={t} />
             </div>
           </Slot>)}
 

@@ -459,3 +459,9 @@ export const friendlyStats = async () => (ok(await supabase.rpc("friendly_stats"
 export const myPendingRatings = async () => (ok(await supabase.rpc("my_pending_ratings")) || []);
 export const myRatings = async (me) => (ok(await supabase.from("user_ratings").select("rated_id, stars").eq("rater_id", me)) || []);
 export const rateUser = (me, ratedId, stars) => supabase.from("user_ratings").insert({ rater_id: me, rated_id: ratedId, stars }).then(ok);
+
+// ── Position des amis sur la carte ──
+export const saveFriendLocation = (userId, lat, lng) =>
+  supabase.from("friend_locations").upsert({ user_id: userId, lat, lng, updated_at: new Date().toISOString() }).then(ok);
+export const removeFriendLocation = (userId) => supabase.from("friend_locations").delete().eq("user_id", userId).then(ok);
+export const listFriendLocations = async () => (ok(await supabase.from("friend_locations").select("user_id, lat, lng, updated_at")) || []);
