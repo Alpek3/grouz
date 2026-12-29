@@ -942,7 +942,7 @@ function SettingsPage({glassOn=true, onToggleGlass, notifyNearby=true, onToggleN
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-J · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-L · Fait avec ♥</p>
     </div>
   );
 }
@@ -2541,9 +2541,11 @@ function MapPage({ activities, currentUser, onOpenActivity, userPos, onRequestLo
         <div ref={mapRef} style={{ position:"absolute", inset:0 }} />
 
         {/* Menu ⋯ : visibilité de ma position pour mes amis */}
-        <button onClick={()=>setMenu(m=>!m)} aria-label="Options de la carte" style={{ position:"absolute", top:12, right:12, zIndex:1001, width:40, height:40, borderRadius:"50%", ...GL(t,"bar"), color:t.text, fontSize:20, fontWeight:900, cursor:"pointer", padding:0, display:"flex", alignItems:"center", justifyContent:"center", letterSpacing:1 }}>•••</button>
+        <button onClick={()=>setMenu(m=>!m)} aria-label="Options de la carte" style={{ position:"absolute", top:8, right:8, zIndex:1001, width:44, height:44, background:"none", border:"none", padding:0, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", WebkitTapHighlightColor:"transparent" }}>
+          <svg width="30" height="30" viewBox="0 0 30 30" style={{ filter:"drop-shadow(0 1px 2px rgba(0,0,0,0.25))" }}>{[6,15,24].map(x=><circle key={x} cx={x} cy="15" r="3.1" fill="#1c1c1e" stroke="#fff" strokeWidth="1.6" paintOrder="stroke" />)}</svg>
+        </button>
         {menu && (
-          <div style={{ position:"absolute", top:58, right:12, zIndex:1001, width:"min(280px, calc(100% - 24px))", ...GL(t,"sheet"), borderRadius:18, padding:14, fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif" }}>
+          <div style={{ position:"absolute", top:54, right:12, zIndex:1001, width:"min(280px, calc(100% - 24px))", ...GL(t,"sheet"), borderRadius:18, padding:14, fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif" }}>
             <div style={{ display:"flex", alignItems:"center", gap:12 }}>
               <div style={{ flex:1 }}>
                 <div style={{ fontSize:14, fontWeight:700, color:t.text }}>📍 Ma position visible</div>
@@ -3014,6 +3016,8 @@ function StoryTrim({ file, onCancel, onDone }) {
   const exportClip = async () => {
     setBusy(true); setErr(""); setProg(0); stop.current = false;
     let ac = null;
+    // iOS n'autorise le son que si le contexte audio est créé et réveillé tout de suite, pendant le toucher
+    try { ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume?.(); const b0 = ac.createBuffer(1, 1, 22050), s0 = ac.createBufferSource(); s0.buffer = b0; s0.connect(ac.destination); s0.start(0); } catch { ac = null; }
     try {
       const v = document.createElement("video"); v.src = url; v.playsInline = true; v.preload = "auto"; v.crossOrigin = "anonymous";
       await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error("lecture")); });
@@ -3021,7 +3025,9 @@ function StoryTrim({ file, onCancel, onDone }) {
       const W = Math.round(v.videoWidth * k / 2) * 2, H = Math.round(v.videoHeight * k / 2) * 2;
       const c = document.createElement("canvas"); c.width = W; c.height = H; const ctx = c.getContext("2d");
       const out = c.captureStream(30);
-      try { ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume(); const src = ac.createMediaElementSource(v), dst = ac.createMediaStreamDestination(); src.connect(dst); dst.stream.getAudioTracks().forEach(tr => out.addTrack(tr)); } catch {}
+      v.muted = false; v.volume = 1;
+      try { if (ac) { await ac.resume(); const src = ac.createMediaElementSource(v), dst = ac.createMediaStreamDestination(); src.connect(dst); dst.stream.getAudioTracks().forEach(tr => out.addTrack(tr)); } } catch {}
+      try { const cs = v.captureStream?.(); if (cs && !out.getAudioTracks().length) cs.getAudioTracks().forEach(tr => out.addTrack(tr)); } catch {}
       const type = ["video/mp4", "video/webm;codecs=vp9,opus", "video/webm"].find(x => window.MediaRecorder && MediaRecorder.isTypeSupported?.(x));
       const rec = new MediaRecorder(out, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: Math.min(8e6, Math.floor(40e6 * 8 / win)), audioBitsPerSecond: 128000 });
       const parts = []; rec.ondataavailable = e => { if (e.data?.size) parts.push(e.data); };
@@ -3368,9 +3374,11 @@ function StoryCamera({ onClose, onFile, onTextStory }) {
   const pvUp = (e) => { pts.current.delete(e.pointerId); if (pts.current.size < 2) pinch0.current = null; };
   const digital = !zoomCap && zoom > 1;
 
+  // dimensions de sortie = celles de la caméra (aucun recadrage), côté long limité à `long`
+  const outDims = (v, long) => { const k = Math.min(1, long / Math.max(v.videoWidth, v.videoHeight)); return [Math.round(v.videoWidth * k), Math.round(v.videoHeight * k)]; };
   const drawCover = (ctx, v, W, H) => {
-    const z = digital ? zoom : 1, sc = Math.max(W / v.videoWidth, H / v.videoHeight) * z, dw = v.videoWidth * sc, dh = v.videoHeight * sc;
-    ctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    const z = digital ? zoom : 1, sw = v.videoWidth / z, sh = v.videoHeight / z;
+    ctx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, W, H);
   };
   const withFlash = async (fn) => {
     if (flash && torchOK && facing === "environment") { await setTorch(true); await sleep(380); try { await fn(); } finally { setTorch(false); } }
@@ -3379,7 +3387,7 @@ function StoryCamera({ onClose, onFile, onTextStory }) {
   };
   const snap = () => withFlash(async () => {
     const v = vref.current; if (!v || !v.videoWidth) return;
-    const W = 1080, H = 1920, c = document.createElement("canvas"); c.width = W; c.height = H;
+    const [W, H] = outDims(v, 1920), c = document.createElement("canvas"); c.width = W; c.height = H;
     drawCover(c.getContext("2d"), v, W, H);
     await new Promise(res => c.toBlob(b => { if (b) onFile(new File([b], "story.jpg", { type: "image/jpeg" })); res(); }, "image/jpeg", 0.9));
   });
@@ -3387,7 +3395,7 @@ function StoryCamera({ onClose, onFile, onTextStory }) {
   // Boomerang : 10 images en 1 s, puis une boucle aller-retour enregistrée en vidéo
   const boomerang = async () => {
     const v = vref.current; if (!v || !v.videoWidth || !window.MediaRecorder) { alert("Le mode Boucle n'est pas disponible sur cet appareil."); return; }
-    const W = 720, H = 1280, frames = [];
+    const [W, H] = outDims(v, 1280), frames = [];
     setRecording(true); setProg(0);
     const t0 = Date.now();
     await withFlash(async () => {
@@ -3459,7 +3467,7 @@ function StoryCamera({ onClose, onFile, onTextStory }) {
   const label = (on) => ({ background: "none", border: "none", color: "#fff", opacity: on ? 1 : 0.6, fontSize: 13, fontWeight: 700, letterSpacing: "0.06em", cursor: "pointer", padding: "6px 10px", fontFamily: "inherit" });
   return (
     <div style={{ position: "fixed", top: 0, left: 0, width: "100vw", height: "100dvh", background: "#000", zIndex: 2000, overflow: "hidden", fontFamily: IG_FONT, touchAction: "none" }}>
-      <video ref={vref} playsInline muted autoPlay style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", transform: `${facing === "user" ? "scaleX(-1) " : ""}${digital ? `scale(${zoom})` : ""}`, opacity: ready ? 1 : 0 }} />
+      <video ref={vref} playsInline muted autoPlay style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain", background: "#000", transform: `${facing === "user" ? "scaleX(-1) " : ""}${digital ? `scale(${zoom})` : ""}`, opacity: ready ? 1 : 0 }} />
       <div onPointerDown={pvDown} onPointerMove={pvMove} onPointerUp={pvUp} onPointerCancel={pvUp} style={{ position: "absolute", inset: 0 }} />
       <input ref={galleryInput} type="file" accept="image/*,video/*" onChange={pickGallery} style={{ display: "none" }} />
       {trim && <StoryTrim file={trim} onCancel={()=>setTrim(null)} onDone={f=>{ setTrim(null); onFile(f); }} />}
