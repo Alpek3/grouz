@@ -302,12 +302,14 @@ function AuthScreen({onAuth,t}) {
     setBusy(true); setErr("");
     try {
       const d = await api.signUp({ email: form.email.trim(), password: form.password, pseudo: form.pseudo.trim(), name: form.name.trim(), age: +form.age, gender: form.gender, bio: form.bio });
+      // Supabase masque l'existence d'un compte : pour une adresse déjà utilisée, il renvoie un « succès » sans identité
+      if (d.user && Array.isArray(d.user.identities) && d.user.identities.length === 0) { setErr("Un compte existe déjà avec cette adresse email. Connecte-toi, ou utilise « Mot de passe oublié » si tu ne te souviens plus du mot de passe."); setBusy(false); return; }
       if (d.session && photo && d.user?.id) { try { await api.uploadAvatar(d.user.id, photo); } catch {} }
       else if (!d.session) {
         if (photoUrl) { try { localStorage.setItem("gz_pending_avatar", JSON.stringify({ email: form.email.trim().toLowerCase(), data: photoUrl })); } catch {} }
         setErr("✅ Compte créé ! Vérifie tes mails pour confirmer, puis connecte-toi.");
       }
-    } catch (e) { setErr(/Database error/i.test(e.message) ? "Ce pseudo est déjà pris (ou une information est invalide)." : e.message); }
+    } catch (e) { setErr(/Database error/i.test(e.message) ? "Ce pseudo est déjà pris (ou une information est invalide)." : /already registered|already been registered|user_already_exists/i.test(e.message) ? "Un compte existe déjà avec cette adresse email. Connecte-toi, ou utilise « Mot de passe oublié »." : e.message); }
     setBusy(false);
   };
 
@@ -942,7 +944,7 @@ function SettingsPage({glassOn=true, onToggleGlass, notifyNearby=true, onToggleN
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-N · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-O · Fait avec ♥</p>
     </div>
   );
 }
