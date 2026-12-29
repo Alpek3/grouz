@@ -158,7 +158,7 @@ function Avatar({ user, size=36, theme }) {
   return <span style={{position:"relative",display:"inline-flex",flexShrink:0}}>{core}<span style={{position:"absolute",right:-2,bottom:-2}}><PremiumBadge size={Math.max(12,Math.round(size*0.34))}/></span></span>;
 }
 function AvatarCore({ user, size=36 }) {
-  if (user.avatar) return <img src={user.avatar} style={{width:size,height:size,borderRadius:"50%",objectFit:"cover",flexShrink:0}} alt="" />;
+  if (user.avatar) return <img src={user.avatar} style={{width:size,height:size,borderRadius:"50%",objectFit:"cover",flexShrink:0,display:"block"}} alt="" />;
   const color = user.avatarColor || AVATAR_COLORS[user.id?.charCodeAt(1)%AVATAR_COLORS.length] || "#E8008A";
   const g = user.gender;
   if (g === "Homme" || g === "Femme" || user.pseudo || user.name) {
@@ -166,8 +166,8 @@ function AvatarCore({ user, size=36 }) {
     return (
       <div style={{width:size,height:size,borderRadius:"50%",background:color,display:"flex",alignItems:"flex-end",justifyContent:"center",overflow:"hidden",flexShrink:0}}>
         <svg width={size} height={size} viewBox="0 0 24 24" fill="#fff" style={{display:"block"}}>
-          {woman && <path d="M12 3.2c-3.6 0-5.6 2.6-5.6 5.6 0 2.2.6 4.4.3 6.2h2.2c-.5-1.8-.6-3.4-.6-5.4 0-1.5 1-2.6 2-2.6 2.2 1 3.9 1 5.1 0 1 0 2 1.1 2 2.6 0 2 0 3.6-.6 5.4h2.2c-.3-1.8.3-4 .3-6.2 0-3-2-5.6-5.6-5.6z" opacity=".75"/>}
-          <circle cx="12" cy="9.2" r={woman?3.3:3.6}/>
+          {woman && <path d="M7.3 16.4V9.6a4.7 4.7 0 0 1 9.4 0v6.8z" opacity=".7"/>}
+          <circle cx="12" cy="9.4" r={woman?3.3:3.6}/>
           <path d={woman?"M5 22c0-4 3-6.4 7-6.4s7 2.4 7 6.4z":"M4 22c0-4.4 3.4-7 8-7s8 2.6 8 7z"}/>
         </svg>
       </div>
@@ -892,7 +892,7 @@ function SettingsPage({glassOn=true, onToggleGlass, notifyNearby=true, onToggleN
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-E · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-F · Fait avec ♥</p>
     </div>
   );
 }
@@ -2610,8 +2610,8 @@ function GroupAvatar({ group, size=46, t }) {
   const s = Math.round(size * 0.66);
   return (
     <div style={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
-      {m[1] && <div style={{ position: "absolute", right: 0, top: 0 }}><Avatar user={m[1]} size={s} t={t} /></div>}
-      {m[0] && <div style={{ position: "absolute", left: 0, bottom: 0, border: `2px solid ${t.bg2}`, borderRadius: "50%" }}><Avatar user={m[0]} size={s} t={t} /></div>}
+      {m[1] && <div style={{ position: "absolute", right: 0, top: 0, display: "flex" }}><Avatar user={m[1]} size={s} t={t} /></div>}
+      {m[0] && <div style={{ position: "absolute", left: 0, bottom: 0, display: "flex", borderRadius: "50%", boxShadow: `0 0 0 2px ${t.bg2}` }}><Avatar user={m[0]} size={s} t={t} /></div>}
     </div>
   );
 }
