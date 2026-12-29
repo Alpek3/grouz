@@ -824,7 +824,7 @@ function SavedPostsPage({ posts, me, actions, onClose, onOpenProfile, t }) {
   );
 }
 
-function SettingsPage({glassOn=true, onToggleGlass, isPrivate=false, onTogglePrivate, savedCount=0, onOpenSaved, onOpenPremium, currentUser, darkMode, onToggleDark, onLogout, onBack, onChangePassword, onOpenBlocked, onDeleteAccount, blockedCount, t}) {
+function SettingsPage({glassOn=true, onToggleGlass, notifyNearby=true, onToggleNearby, isPrivate=false, onTogglePrivate, savedCount=0, onOpenSaved, onOpenPremium, currentUser, darkMode, onToggleDark, onLogout, onBack, onChangePassword, onOpenBlocked, onDeleteAccount, blockedCount, t}) {
   const [copied, setCopied] = useState(false);
   const inviteLink = api.PUBLIC_URL;
   const msgEnc = encodeURIComponent(`Rejoins-moi sur GrouZ pour organiser des sorties : ${inviteLink}`);
@@ -858,6 +858,7 @@ function SettingsPage({glassOn=true, onToggleGlass, isPrivate=false, onTogglePri
       <p style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:11,color:t.text3,letterSpacing:"0.1em",marginBottom:10}}>APPARENCE</p>
       <Row icon="🔖" label={`Enregistrés${savedCount?` (${savedCount})`:""}`} onClick={onOpenSaved} right={<span style={{color:t.text3}}>›</span>} />
       <Row icon="🪟" label={glassOn?"Effet verre (Liquid Glass) : activé":"Effet verre (Liquid Glass) : désactivé"} right={<Toggle on={glassOn} onToggle={onToggleGlass}/>} />
+      <Row icon="📍" label={notifyNearby?"Sorties près de moi : notifications activées":"Sorties près de moi : notifications désactivées"} right={<Toggle on={notifyNearby} onToggle={onToggleNearby}/>} />
       <Row icon="🔒" label={isPrivate?"Compte privé : activé":"Compte privé : désactivé"} right={<Toggle on={isPrivate} onToggle={onTogglePrivate}/>} />
       <p style={{fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:11,color:t.text3,margin:"-2px 4px 12px"}}>Si ton compte est privé, seuls tes amis et les abonnés que tu acceptes voient tes souvenirs.</p>
       <Row icon={darkMode?"🌙":"☀️"} label={darkMode?"Mode sombre activé":"Mode clair activé"} right={<Toggle on={darkMode} onToggle={onToggleDark}/>} />
@@ -891,7 +892,7 @@ function SettingsPage({glassOn=true, onToggleGlass, isPrivate=false, onTogglePri
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-C · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-D · Fait avec ♥</p>
     </div>
   );
 }
@@ -5752,7 +5753,7 @@ export default function App() {
           {/* SETTINGS */}
           {show("settings")&&(<Slot {...slotP("settings")}>
             <div style={{paddingBottom:BOTTOM_NAV_H+16}}>
-              <SettingsPage glassOn={glassOn} onToggleGlass={()=>{ const v=!glassOn; LS.set("gz_glass",v); setGlassOnState(v); }} isPrivate={!!me.is_private} onTogglePrivate={async()=>{ try { await api.updateProfile(me0.id,{is_private:!me.is_private}); await refreshMe(); } catch(e) { fail(e); } }} savedCount={posts.filter(p=>p.saves?.some(r=>r.user_id===me.id)).length} onOpenSaved={()=>setShowSaved(true)} onOpenPremium={()=>setShowPremium(true)} currentUser={me} darkMode={darkMode} onToggleDark={toggleDark} onLogout={handleLogout} onBack={()=>setPage("profile")} onChangePassword={()=>setShowPassword(true)} onOpenBlocked={()=>setShowBlocked(true)} onDeleteAccount={()=>setShowDelete(true)} blockedCount={blockedIds.length} t={t} />
+              <SettingsPage glassOn={glassOn} onToggleGlass={()=>{ const v=!glassOn; LS.set("gz_glass",v); setGlassOnState(v); }} notifyNearby={me.notify_nearby!==false} onToggleNearby={async()=>{ try { await api.updateProfile(me0.id,{notify_nearby: me.notify_nearby===false}); await refreshMe(); } catch(e) { fail(e); } }} isPrivate={!!me.is_private} onTogglePrivate={async()=>{ try { await api.updateProfile(me0.id,{is_private:!me.is_private}); await refreshMe(); } catch(e) { fail(e); } }} savedCount={posts.filter(p=>p.saves?.some(r=>r.user_id===me.id)).length} onOpenSaved={()=>setShowSaved(true)} onOpenPremium={()=>setShowPremium(true)} currentUser={me} darkMode={darkMode} onToggleDark={toggleDark} onLogout={handleLogout} onBack={()=>setPage("profile")} onChangePassword={()=>setShowPassword(true)} onOpenBlocked={()=>setShowBlocked(true)} onDeleteAccount={()=>setShowDelete(true)} blockedCount={blockedIds.length} t={t} />
             </div>
           </Slot>)}
         </div>
