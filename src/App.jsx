@@ -98,6 +98,56 @@ const HOUSE_ADS = [
   { id:"inv", icon:"💌", title:"Invite tes amis sur GrouZ", text:"Plus on est de monde, plus il y a de sorties !", cta:"Inviter", action:"invite" },
   { id:"prem", icon:"★", title:"Passe à GrouZ Premium", text:"Zéro pub, photos de sorties, et qui a vu ton profil.", cta:"Découvrir", action:"premium" },
 ];
+const adsFor = (prem) => HOUSE_ADS.filter(a => !(prem && a.action === "premium"));
+const fireAd = (action) => window.dispatchEvent(new CustomEvent("grouz:ad-action", { detail: { action } }));
+// Pub entre deux stories : plein écran, à passer après 2 s (Premium : tout de suite)
+function StoryAd({ index = 0, prem, onDone, onAction }) {
+  const list = adsFor(prem), ad = list[index % list.length];
+  const [left, setLeft] = useState(prem ? 0 : 2), [prog, setProg] = useState(0);
+  useEffect(() => {
+    const t0 = Date.now();
+    const id = setInterval(() => { const e = (Date.now() - t0) / 1000; setLeft(Math.max(0, (prem ? 0 : 2) - e)); setProg(Math.min(1, e / 6)); if (e >= 6) { clearInterval(id); onDone(); } }, 100);
+    return () => clearInterval(id);
+  }, []);
+  const F = "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  const can = left <= 0;
+  return (
+    <div style={{position:"fixed",inset:0,zIndex:2100,background:"linear-gradient(160deg,#E8008A 0%,#7B00C8 100%)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",color:"#fff",fontFamily:F,textAlign:"center",padding:"0 32px"}}>
+      <div style={{position:"absolute",zIndex:3,top:"calc(10px + env(safe-area-inset-top, 0px))",left:12,right:12}}>
+        <div style={{height:3,borderRadius:2,background:"rgba(255,255,255,0.3)",overflow:"hidden",marginBottom:12}}><div style={{height:"100%",width:`${prog*100}%`,background:"#fff"}}/></div>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+          <span style={{fontSize:12,fontWeight:700,letterSpacing:"0.12em",background:"rgba(0,0,0,0.28)",padding:"4px 10px",borderRadius:12}}>SPONSORISÉ</span>
+          <button onClick={()=>can&&onDone()} style={{background:"rgba(0,0,0,0.35)",border:"1px solid rgba(255,255,255,0.35)",color:"#fff",padding:"7px 14px",borderRadius:20,fontSize:13,fontWeight:700,fontFamily:F,opacity:can?1:0.65,cursor:can?"pointer":"default"}}>{can?"Passer ›":`Passer dans ${Math.ceil(left)} s`}</button>
+        </div>
+      </div>
+      <div onClick={()=>can&&onDone()} style={{position:"absolute",right:0,top:"calc(70px + env(safe-area-inset-top, 0px))",bottom:0,width:"67%",zIndex:1}} />
+      <div style={{fontSize:84,marginBottom:18}}>{ad.icon}</div>
+      <div style={{fontSize:26,fontWeight:800,marginBottom:10,lineHeight:1.2}}>{ad.title}</div>
+      <div style={{fontSize:16,opacity:0.92,marginBottom:28,lineHeight:1.4,maxWidth:340}}>{ad.text}</div>
+      <button onClick={()=>onAction(ad.action)} style={{position:"relative",zIndex:2,padding:"14px 34px",borderRadius:30,border:"none",background:"#fff",color:"#B0006E",fontSize:16,fontWeight:800,fontFamily:F,cursor:"pointer"}}>{ad.cta}</button>
+      {!prem && <div style={{position:"absolute",bottom:"calc(18px + env(safe-area-inset-bottom, 0px))",fontSize:12,opacity:0.8}}>Avec GrouZ Premium, passe les pubs tout de suite ★</div>}
+    </div>
+  );
+}
+// Pub dans le fil des souvenirs : une carte « Sponsorisé » toutes les 3 publications
+function FeedAd({ index = 0, t }) {
+  const list = adsFor(false), ad = list[index % list.length];
+  const F = "-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  return (
+    <article style={{marginBottom:18,borderBottom:`1px solid ${t.border}`,paddingBottom:10,fontFamily:F}}>
+      <div style={{display:"flex",alignItems:"center",gap:10,padding:"8px 2px"}}>
+        <img src={LOGO_B64} alt="" style={{width:34,height:34,borderRadius:"50%",objectFit:"cover"}} />
+        <div style={{flex:1}}><div style={{fontWeight:700,fontSize:14,color:t.text}}>GrouZ</div><div style={{fontSize:11,color:t.text3}}>Sponsorisé</div></div>
+      </div>
+      <div style={{position:"relative",aspectRatio:"4 / 5",maxHeight:"72vh",width:"100%",borderRadius:4,overflow:"hidden",background:"linear-gradient(160deg,#E8008A 0%,#7B00C8 100%)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",color:"#fff",textAlign:"center",padding:"0 28px"}}>
+        <div style={{fontSize:72,marginBottom:14}}>{ad.icon}</div>
+        <div style={{fontSize:22,fontWeight:800,marginBottom:8,lineHeight:1.2}}>{ad.title}</div>
+        <div style={{fontSize:14,opacity:0.92,lineHeight:1.4}}>{ad.text}</div>
+      </div>
+      <button onClick={()=>fireAd(ad.action)} style={{display:"block",width:"100%",marginTop:8,padding:"12px",border:"none",borderRadius:8,background:t.accent,color:"#fff",fontSize:14,fontWeight:700,fontFamily:F,cursor:"pointer"}}>{ad.cta}</button>
+    </article>
+  );
+}
 function AdBanner({ index=0, onAction, t }) {
   const [closed,setClosed]=useState(false);
   if (closed) return null;
@@ -892,7 +942,7 @@ function SettingsPage({glassOn=true, onToggleGlass, notifyNearby=true, onToggleN
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-G · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-I · Fait avec ♥</p>
     </div>
   );
 }
@@ -3778,11 +3828,16 @@ function StoryViewer({ groups, startGroup, me, onClose, onDelete, actions, t }) 
   const [likedMap, setLikedMap] = useState(() => { const m = {}; groups.forEach(g => g.items.forEach(s => { m[s.id] = !!s.likes?.some(l => l.user_id === me.id); })); return m; });
   const [votes, setVotes] = useState([]), [burst, setBurst] = useState(null);
   const elapsed = useRef(0);
+  const [ad, setAd] = useState(null), crossed = useRef(0);
   const vref = useRef(null), aref = useRef(null);
   const group = groups[gi]; const story = group?.items[si];
   const next = useCallback(() => {
     if (si + 1 < group.items.length) { setSi(si + 1); setProg(0); }
-    else if (gi + 1 < groups.length) { setGi(gi + 1); setSi(0); setProg(0); }
+    else if (gi + 1 < groups.length) {
+      crossed.current += 1;
+      if (crossed.current % 2 === 0) { setPaused(true); setAd({ to: gi + 1, k: crossed.current / 2 - 1 }); }   // une pub tous les 2 profils
+      else { setGi(gi + 1); setSi(0); setProg(0); }
+    }
     else onClose();
   }, [si, gi, group, groups, onClose]);
   const prev = () => { if (si > 0) { setSi(si - 1); setProg(0); } else if (gi > 0) { setGi(gi - 1); setSi(0); setProg(0); } else setProg(0); };
@@ -3795,6 +3850,7 @@ function StoryViewer({ groups, startGroup, me, onClose, onDelete, actions, t }) 
     return ()=>clearInterval(id);
   },[story?.id, next, paused]);
   useEffect(()=>{ const v = vref.current; if (v) { if (paused) v.pause(); else v.play?.().catch(()=>{}); } const a = aref.current; if (a) { if (paused) a.pause(); else a.play?.().catch(()=>{}); } },[paused, story?.id]);
+  if (ad) return <StoryAd index={ad.k} prem={!!me.is_premium} onDone={()=>{ setGi(ad.to); setSi(0); setProg(0); setAd(null); setPaused(false); }} onAction={a=>{ fireAd(a); onClose(); }} />;
   if (!story) return null;
   const mine = story.user_id === me.id;
   const liked = !!likedMap[story.id];
@@ -4266,7 +4322,10 @@ function GalleryPage({ me, posts, stories, activities, friendIds, friendUsers, a
         });
         return (<>
           {list.slice(0, lim).map((p,i)=>(
-            <FeedItem key={p.id} idx={i} p={p} me={me} actions={actions} onOpenComments={q=>setViewId(q.id)} onOpenProfile={onOpenProfile} t={t} />
+            <React.Fragment key={p.id}>
+              <FeedItem idx={i} p={p} me={me} actions={actions} onOpenComments={q=>setViewId(q.id)} onOpenProfile={onOpenProfile} t={t} />
+              {!me.is_premium && (i+1)%3===0 && <FeedAd index={Math.floor(i/3)} t={t} />}
+            </React.Fragment>
           ))}
           {list.length > lim && <div ref={moreRef} style={{height:40}} />}
         </>);
@@ -5075,6 +5134,7 @@ export default function App() {
   const pg = useRef({}).current;
   const [page, setPage] = useState("home"); // home | detail | profile | friends | settings | dm | map | notifs
   useEffect(()=>{ if (me0 && (page==="gallery"||page==="profile"||page==="friends")) { refreshPosts(); refreshStories(); } },[page, me0?.id]);
+  useEffect(()=>{ const h = e => { const a = e.detail?.action; if (a === "premium") setShowPremium(true); else setPage("settings"); }; window.addEventListener("grouz:ad-action", h); return ()=>window.removeEventListener("grouz:ad-action", h); },[]);
   useEffect(()=>{ if (me0) refreshRatings(); },[page, profileUser?.id, me0?.id]);
   useEffect(()=>{
     if (!me0 || page!=="map") return;
@@ -5458,7 +5518,7 @@ export default function App() {
     check();
     return ()=>{ mo.disconnect(); cancelAnimationFrame(raf); };
   },[]);
-  const adsOn = ads.adsSupported() && !!uid && !me0?.is_premium && ["home","gallery","friends","messages","profile","settings"].includes(page) && !overlayOpen && !calls.busy;
+  const adsOn = false && ads.adsSupported() && !!uid && !me0?.is_premium && ["home","gallery","friends","messages","profile","settings"].includes(page) && !overlayOpen && !calls.busy;
   useEffect(()=>{
     if (!ads.adsSupported()) return;
     const probe = document.createElement("div"); probe.style.cssText = "position:absolute;visibility:hidden;padding-bottom:env(safe-area-inset-bottom, 0px)";
@@ -5734,7 +5794,7 @@ export default function App() {
                     {feed.map(({a,km},i)=>(
                       <React.Fragment key={a.id}>
                         <ActivityCard km={km} activity={a} currentUser={currentUser} onClick={()=>{setSelected(a);setDetailBack("home");setPage("detail");}} t={t} />
-                        {!currentUser?.is_premium && ((i+1)%3===0 || (feed.length<3 && i===feed.length-1)) && <div style={{gridColumn:"1 / -1"}}><AdBanner index={Math.floor(i/3)} t={t} onAction={act=>act==="premium"?setShowPremium(true):setPage("settings")} /></div>}
+                        
                       </React.Fragment>
                     ))}
                   </div>
