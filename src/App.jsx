@@ -892,7 +892,7 @@ function SettingsPage({glassOn=true, onToggleGlass, notifyNearby=true, onToggleN
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-F · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-G · Fait avec ♥</p>
     </div>
   );
 }
@@ -1550,9 +1550,55 @@ function MsgWrap({ msg, isMe, canModerate, reactions = [], myId, onReact, onUnse
   );
 }
 
+// ── Fond de conversation : motif GrouZ (rond rose cerclé de vert, étincelles, bulles, pin) ou photo perso ──
+function gzPattern(dark) {
+  const m = "#E8008A", g = "#AAEE00", o = dark ? 0.2 : 0.15;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'><g fill='none' stroke-linecap='round' stroke-linejoin='round'>
+<g transform='translate(38 40)'><circle r='12' fill='${m}' fill-opacity='${o}'/><circle r='8.4' stroke='${g}' stroke-opacity='${o + 0.12}' stroke-width='1.3'/></g>
+<g transform='translate(146 122) scale(.78)'><circle r='12' fill='${m}' fill-opacity='${o}'/><circle r='8.4' stroke='${g}' stroke-opacity='${o + 0.12}' stroke-width='1.3'/></g>
+<circle cx='104' cy='30' r='4.5' stroke='${g}' stroke-opacity='${o + 0.1}' stroke-width='1.5'/>
+<path d='M164 30l2.4 6.2 6.2 2.4-6.2 2.4-2.4 6.2-2.4-6.2-6.2-2.4 6.2-2.4z' fill='${g}' fill-opacity='${o + 0.05}'/>
+<path d='M70 118l2 5 5 2-5 2-2 5-2-5-5-2 5-2z' fill='${m}' fill-opacity='${o + 0.05}'/>
+<g transform='translate(14 134)' stroke='${m}' stroke-opacity='${o + 0.1}' stroke-width='1.5'><path d='M6 0h24a6 6 0 0 1 6 6v10a6 6 0 0 1-6 6H20l-7 6v-6H6a6 6 0 0 1-6-6V6a6 6 0 0 1 6-6z'/></g>
+<g transform='translate(112 158)' stroke='${g}' stroke-opacity='${o + 0.12}' stroke-width='1.5'><path d='M0-11a7 7 0 0 1 7 7c0 5-7 13-7 13s-7-8-7-13a7 7 0 0 1 7-7z'/><circle cy='-4' r='2.4'/></g>
+<circle cx='176' cy='176' r='3' fill='${m}' fill-opacity='${o}'/><circle cx='28' cy='92' r='2.4' fill='${g}' fill-opacity='${o}'/><circle cx='150' cy='72' r='2.2' fill='${m}' fill-opacity='${o}'/>
+</g></svg>`;
+  return "url(\"data:image/svg+xml," + encodeURIComponent(svg) + "\")";
+}
+function chatBg(t, photo) {
+  const d = !!t.dark;
+  if (photo) { const v = d ? "rgba(13,10,18,0.42)" : "rgba(255,255,255,0.28)"; return { backgroundImage: `linear-gradient(${v},${v}), url(${photo})`, backgroundSize: "cover", backgroundPosition: "center", backgroundColor: t.bg }; }
+  const glow = d ? "radial-gradient(80% 45% at 0% 0%, rgba(232,0,138,0.16), transparent 70%), radial-gradient(70% 45% at 100% 100%, rgba(123,0,200,0.18), transparent 70%)"
+                 : "radial-gradient(80% 45% at 0% 0%, rgba(232,0,138,0.10), transparent 70%), radial-gradient(70% 45% at 100% 100%, rgba(170,238,0,0.14), transparent 70%)";
+  return { backgroundImage: `${gzPattern(d)}, ${glow}`, backgroundSize: "200px 200px, auto, auto", backgroundColor: t.bg };
+}
+async function wallFromFile(file) {
+  const bmp = await createImageBitmap(file);
+  const sc = Math.min(1, 900 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas"); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.72);
+}
+
 function DMChat({currentUser, otherUser, messages, onSend, onVoiceSend, onSendMedia, onSendGif, onStatus, partnerStatus, onOpenProfile, onBack, onCall, group, onOpenInfo, statusName, onUnsend, onPin, onCreatePoll, t}) {
   const [replyTo, setReplyTo] = useState(null);
   const [pollOpen, setPollOpen] = useState(false);
+  const wallKey = "gz_wall_" + (group ? "g_" + group.id : "d_" + (otherUser?.id || ""));
+  const [wall, setWall] = useState(() => LS.get(wallKey, null));
+  const [wallMenu, setWallMenu] = useState(false);
+  const wallInput = useRef(null), wallTimer = useRef(null);
+  const wallDown = (e) => {
+    const el = e.target, ok = el === e.currentTarget || (el.id && el.id.startsWith("msg-")) || el.tagName === "P";
+    if (!ok || el.closest("[data-nowall]")) return;
+    clearTimeout(wallTimer.current); wallTimer.current = setTimeout(() => setWallMenu(true), 600);
+  };
+  const wallCancel = () => clearTimeout(wallTimer.current);
+  const pickWall = async (e) => {
+    const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
+    try { const d = await wallFromFile(f); LS.set(wallKey, d); setWall(d); } catch { alert("Impossible d'utiliser cette photo."); }
+    setWallMenu(false);
+  };
+  const resetWall = () => { try { localStorage.removeItem(wallKey); } catch {} setWall(null); setWallMenu(false); };
   const reactions = useReactions(group ? "group" : "dm", messages, currentUser.id);
   const resolveUser = id => id===currentUser.id ? currentUser : group ? group.memberUsers.find(u=>u.id===id) : otherUser;
   const bottomRef = useRef();
@@ -1604,7 +1650,7 @@ function DMChat({currentUser, otherUser, messages, onSend, onVoiceSend, onSendMe
         </div>}
       </div>
       <PinnedBanner messages={messages} resolveUser={resolveUser} onUnpin={onPin} t={t} />
-      <div style={{flex:1,overflowY:"auto",padding:"16px 20px"}}>
+      <div onTouchStart={wallDown} onTouchEnd={wallCancel} onTouchMove={wallCancel} onTouchCancel={wallCancel} onContextMenu={e=>{ if (e.target===e.currentTarget) { e.preventDefault(); setWallMenu(true); } }} style={{flex:1,overflowY:"auto",padding:"16px 20px",WebkitTouchCallout:"none",...chatBg(t,wall)}}>
         {messages.length===0&&<p style={{color:t.text3,textAlign:"center",fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12,padding:"40px 0"}}>Commencez la conversation !</p>}
         {messages.map((m,i)=>{
           const isMe = m.senderId===currentUser.id;
@@ -1639,6 +1685,18 @@ function DMChat({currentUser, otherUser, messages, onSend, onVoiceSend, onSendMe
       </div>
       <ChatInputBar onSend={onSend} replyTo={replyTo} replyLabel={replyTo?(resolveUser(replyTo.senderId)?.pseudo||""):""} onCancelReply={()=>setReplyTo(null)} onPoll={group&&onCreatePoll?()=>setPollOpen(true):null} onVoiceSend={onVoiceSend} onStatus={onStatus} onPickFile={pickFile}
         onGif={gifsEnabled ? ()=>setGifOpen(true) : null} t={t} placeholder="Écrire un message…" padH={16} />
+      <input ref={wallInput} type="file" accept="image/*" onChange={pickWall} style={{display:"none"}} />
+      {wallMenu && (
+        <div onClick={()=>setWallMenu(false)} style={{position:"fixed",inset:0,zIndex:300,background:"rgba(0,0,0,0.45)",display:"flex",alignItems:"flex-end",justifyContent:"center"}}>
+          <div onClick={e=>e.stopPropagation()} style={{width:"100%",maxWidth:480,margin:"0 10px calc(12px + env(safe-area-inset-bottom, 0px))",...GL(t,"sheet"),borderRadius:22,padding:"14px 14px 10px",fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif"}}>
+            <div style={{textAlign:"center",fontSize:13,fontWeight:700,color:t.text,marginBottom:10}}>Fond de la conversation</div>
+            {[["🖼  Choisir une photo",()=>wallInput.current?.click()],...(wall?[["🎨  Remettre le fond GrouZ",resetWall]]:[])].map(([l,fn])=>(
+              <button key={l} onClick={fn} style={{display:"block",width:"100%",padding:"14px",marginBottom:8,borderRadius:14,border:`1px solid ${t.border}`,background:t.bg3,color:t.text,fontSize:15,fontFamily:"inherit",cursor:"pointer"}}>{l}</button>
+            ))}
+            <button onClick={()=>setWallMenu(false)} style={{display:"block",width:"100%",padding:"12px",border:"none",background:"none",color:t.text3,fontSize:14,fontFamily:"inherit",cursor:"pointer"}}>Annuler</button>
+          </div>
+        </div>
+      )}
       {pending && <MediaPreviewModal pending={pending} sending={sending} onSend={confirmSend} onCancel={closePending} t={t} />}
       {gifOpen && <GifPicker userId={currentUser.id} t={t} onClose={()=>setGifOpen(false)} onPick={url=>{ setGifOpen(false); onSendGif(url); }} />}
       {viewer && <MediaViewer item={viewer} onClose={()=>setViewer(null)} />}
