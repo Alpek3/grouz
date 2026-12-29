@@ -2168,10 +2168,7 @@ const CARTO_KEY = "";
 function addBaseLayers(L, map, isDark) {
   const at = "Tiles © Esri — © OpenStreetMap";
   if (CARTO_KEY) {
-    L.tileLayer(`https://{s}.basemaps.cartocdn.com/rastertiles/${isDark ? "dark_all" : "voyager"}/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`, { maxZoom: 19, subdomains: "abcd", attribution: "© OpenStreetMap © CARTO" }).addTo(map);
-  } else if (isDark) {
-    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 16, attribution: at }).addTo(map);
-    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 16, attribution: at }).addTo(map);
+    L.tileLayer(`https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`, { maxZoom: 19, subdomains: "abcd", attribution: "© OpenStreetMap © CARTO" }).addTo(map);
   } else {
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: at }).addTo(map);
   }
@@ -5549,7 +5546,8 @@ export default function App() {
         @media (max-width:768px){input,textarea,select{font-size:16px!important}}
         html,body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;}
         @keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
-        .grouz-map-dark.leaflet-container{background:#1b1b1f;}
+        .leaflet-container{background:#fff;}
+        .leaflet-tile-pane{filter:saturate(1.5) brightness(1.08) contrast(1.03);}
         .leaflet-container{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif!important;}
         .leaflet-bottom{margin-bottom:calc(92px + env(safe-area-inset-bottom, 0px));}
         .leaflet-control-zoom a{background:${t.navBg}!important;color:${t.text}!important;border-color:${t.border}!important;}
