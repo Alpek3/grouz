@@ -891,7 +891,7 @@ function SettingsPage({glassOn=true, onToggleGlass, isPrivate=false, onTogglePri
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-B · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-C · Fait avec ♥</p>
     </div>
   );
 }
@@ -5162,7 +5162,7 @@ export default function App() {
       if (u) openDM(u); else setPage("messages");
       return;
     }
-    if (kind==="post_like" || kind==="post_comment") { setFocusPostId(n.ref_id); setPage("gallery"); return; }
+    if (kind==="post_like" || kind==="post_comment" || kind==="friend_post") { setFocusPostId(n.ref_id); setPage("gallery"); return; }
     if (kind==="story_like") { setPage("gallery"); return; }
     if (kind==="group_message" || kind==="group_added") {
       const g = groups.find(x=>x.id===n.ref_id);
