@@ -944,7 +944,7 @@ function SettingsPage({glassOn=true, onToggleGlass, notifyNearby=true, onToggleN
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-Q · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-R · Fait avec ♥</p>
     </div>
   );
 }
@@ -3607,6 +3607,7 @@ function StoryEditor({ file, me, onCancel, onPublish, t, textStart, bgMode, frie
   const [sheet, setSheet] = useState(null); // null | "stickers" | "music"
   const [stab, setStab] = useState("emoji");
   const [music, setMusic] = useState(null);
+  useEffect(() => { voiceSpeaker(true); return () => { voiceSpeaker(false); }; }, []);   // le son du montage sort par le haut-parleur
   const [busy, setBusy] = useState(false);
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [fi, setFi] = useState(0), [fname, setFname] = useState(""), [filtersOpen, setFiltersOpen] = useState(false), [poster, setPoster] = useState(null);
@@ -3768,7 +3769,7 @@ function StoryEditor({ file, me, onCancel, onPublish, t, textStart, bgMode, frie
           style={{ position: "relative", width: box.w, height: box.h, borderRadius: 18, overflow: "hidden", background: "#111", containerType: "inline-size", flexShrink: 0, touchAction: "none" }}>
           {!isVideo && <img src={url} alt="" aria-hidden draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: "blur(28px) brightness(0.7)", transform: "scale(1.2)", pointerEvents: "none" }} />}
           {isVideo
-            ? <video src={url} autoPlay loop muted playsInline onLoadedData={grabPoster} style={{ position: "relative", width: "100%", height: "100%", objectFit: "contain", filter: filter.css, pointerEvents: "none" }} />
+            ? <video src={url} autoPlay loop muted={!!music} playsInline onLoadedData={grabPoster} style={{ position: "relative", width: "100%", height: "100%", objectFit: "contain", filter: filter.css, pointerEvents: "none" }} />
             : <img src={url} alt="" draggable={false} style={{ position: "relative", width: "100%", height: "100%", objectFit: "contain", filter: filter.css, pointerEvents: "none" }} />}
           <DrawLayer strokes={strokes} extra={live} style={{ pointerEvents: "none" }} />
           {items.map(o => (
