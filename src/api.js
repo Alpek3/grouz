@@ -453,3 +453,9 @@ export const unfollowUser = (me, id) => supabase.from("follows").delete().eq("fo
 export const acceptFollow = (followerId, me) => supabase.from("follows").update({ status: "accepted" }).eq("follower_id", followerId).eq("followee_id", me).then(ok);
 export const declineFollow = (followerId, me) => supabase.from("follows").delete().eq("follower_id", followerId).eq("followee_id", me).then(ok);
 export const followCounts = async (uid) => { const r = ok(await supabase.rpc("follow_counts", { uid })); const x = Array.isArray(r) ? r[0] : r; return { followers: x?.followers || 0, following: x?.following || 0 }; };
+
+// ── Note « Amical » ──
+export const friendlyStats = async () => (ok(await supabase.rpc("friendly_stats")) || []);
+export const myPendingRatings = async () => (ok(await supabase.rpc("my_pending_ratings")) || []);
+export const myRatings = async (me) => (ok(await supabase.from("user_ratings").select("rated_id, stars").eq("rater_id", me)) || []);
+export const rateUser = (me, ratedId, stars) => supabase.from("user_ratings").insert({ rater_id: me, rated_id: ratedId, stars }).then(ok);

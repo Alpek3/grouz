@@ -426,6 +426,85 @@ function DeleteAccountModal({ onConfirm, onClose, t }) {
   );
 }
 
+// ── Note « Amical » (sur 5) ──
+const RATING_LABEL = "Amical";
+const RATING = { stats: {}, pending: [], mine: {}, submit: async () => {} };
+const GOLD = "#F5B400";
+function Stars({ value = 0, size = 18, onPick }) {
+  return (
+    <span style={{ display: "inline-flex", gap: 2 }}>
+      {[1, 2, 3, 4, 5].map(i => {
+        const fill = Math.max(0, Math.min(1, value - (i - 1)));
+        return (
+          <span key={i} onClick={onPick ? () => onPick(i) : undefined} style={{ position: "relative", fontSize: size, lineHeight: 1, cursor: onPick ? "pointer" : "default", color: "rgba(150,150,160,0.45)", padding: onPick ? "4px 2px" : 0 }}>
+            ★<span style={{ position: "absolute", left: onPick ? 2 : 0, top: onPick ? 4 : 0, width: `${fill * 100}%`, overflow: "hidden", color: GOLD, whiteSpace: "nowrap" }}>★</span>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+function FriendlyBadge({ id, t, big }) {
+  const s = RATING.stats[id];
+  const F = "-apple-system,BlinkMacSystemFont,\'SF Pro Text\',\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif";
+  if (!s || !s.n) return <span style={{ fontFamily: F, fontSize: big ? 13 : 11, color: t.text3 }}>☆ Pas encore noté</span>;
+  const v = Number(s.avg);
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontFamily: F }}>
+      <Stars value={v} size={big ? 17 : 13} />
+      <span style={{ fontSize: big ? 15 : 12, fontWeight: 700, color: t.text }}>{v.toFixed(1).replace(".", ",")}</span>
+      <span style={{ fontSize: big ? 12 : 11, color: t.text3 }}>{RATING_LABEL} · {s.n} avis</span>
+    </span>
+  );
+}
+function RateBox({ user, t }) {
+  const [pick, setPick] = useState(0), [busy, setBusy] = useState(false);
+  const F = "-apple-system,BlinkMacSystemFont,\'SF Pro Text\',\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif";
+  const mine = RATING.mine[user.id];
+  if (mine) return <div style={{ fontFamily: F, fontSize: 12, color: t.text3, display: "flex", alignItems: "center", gap: 8, justifyContent: "center" }}>Ta note : <Stars value={mine} size={15} /></div>;
+  if (!RATING.pending.some(p => p.user_id === user.id)) return null;
+  const act = RATING.pending.find(p => p.user_id === user.id);
+  return (
+    <div style={{ ...GL(t, "card"), borderRadius: 16, padding: "12px 14px", textAlign: "center", fontFamily: F }}>
+      <div style={{ fontSize: 13, color: t.text, marginBottom: 4 }}>Tu as fait une sortie avec {user.name || user.pseudo}{act?.activity_title ? <> (« {act.activity_title} »)</> : null}</div>
+      <div style={{ fontSize: 12, color: t.text3, marginBottom: 6 }}>Comment s'est passée la rencontre ? Note « {RATING_LABEL} »</div>
+      <Stars value={pick} size={30} onPick={setPick} />
+      <div style={{ fontSize: 11, color: t.text3, margin: "4px 0 8px" }}>Anonyme · une seule note par personne · définitive</div>
+      <button disabled={!pick || busy} onClick={async () => { setBusy(true); await RATING.submit(user.id, pick); setBusy(false); }}
+        style={{ padding: "9px 22px", borderRadius: 12, border: "none", background: pick ? t.gradient || t.accent : t.bg3, color: pick ? "#fff" : t.text3, fontWeight: 700, fontSize: 13, fontFamily: F, cursor: pick ? "pointer" : "default", opacity: busy ? 0.6 : 1 }}>
+        {busy ? "…" : "Valider la note"}
+      </button>
+    </div>
+  );
+}
+function RatePendingCard({ t, onOpenProfile }) {
+  const [open, setOpen] = useState(false);
+  const list = RATING.pending;
+  const F = "-apple-system,BlinkMacSystemFont,\'SF Pro Text\',\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif";
+  if (!list.length) return null;
+  return (
+    <div style={{ ...GL(t, "card"), borderRadius: 16, padding: "12px 14px", marginBottom: 16, fontFamily: F }}>
+      <div onClick={() => setOpen(o => !o)} style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
+        <span style={{ fontSize: 22 }}>⭐</span>
+        <div style={{ flex: 1 }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: t.text }}>{list.length} {list.length > 1 ? "personnes" : "personne"} à noter</div>
+          <div style={{ fontSize: 12, color: t.text3 }}>Tu as fait une sortie ensemble</div>
+        </div>
+        <span style={{ color: t.text3 }}>{open ? "▴" : "▾"}</span>
+      </div>
+      {open && list.map(p => (
+        <div key={p.user_id} style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${t.border}` }}>
+          <div onClick={() => onOpenProfile?.({ id: p.user_id, pseudo: p.pseudo, name: p.name, avatar_url: p.avatar_url, avatar: p.avatar_url })} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10, cursor: "pointer" }}>
+            <Avatar user={{ id: p.user_id, pseudo: p.pseudo, avatar: p.avatar_url }} size={34} t={t} />
+            <span style={{ fontSize: 14, color: t.text, fontWeight: 600 }}>{p.name || p.pseudo}</span>
+          </div>
+          <RateBox user={{ id: p.user_id, name: p.name, pseudo: p.pseudo }} t={t} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function ProfileModal({user, currentUser, onClose, onAddFriend, onOpenDM, onReport, onBlock, isFriend, hasPendingReq, userActs=[], onOpenActivity, stories=[], storyActions, posts=[], followState=null, followCounts=null, onFollow, onUnfollow, t}) {
   const isMe = user.id===currentUser.id;
   const [ptab, setPtab] = useState("posts");
@@ -460,6 +539,8 @@ function ProfileModal({user, currentUser, onClose, onAddFriend, onOpenDM, onRepo
           {user.bio&&<p style={{color:t.text2,fontSize:14,lineHeight:1.5,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif"}}>{user.bio}</p>}
           <SocialLinks user={user} t={t} />
         </div>
+        <div style={{display:"flex",justifyContent:"center",marginBottom:14}}><FriendlyBadge id={user.id} t={t} big /></div>
+        {!isMe && <div style={{marginBottom:16}}><RateBox user={user} t={t} /></div>}
         {followCounts && (
           <div style={{display:"flex",justifyContent:"center",gap:36,marginBottom:16}}>
             {[[followCounts.followers,"Abonnés"],[followCounts.following,"Abonnements"]].map(([n,l])=>(
@@ -605,6 +686,8 @@ function MyProfilePage({currentUser, onUpdate, onBack, onGoSettings, startTab, f
               </div>
             ))}
           </div>
+          <div style={{display:"flex",justifyContent:"center",marginBottom:16}}><FriendlyBadge id={currentUser.id} t={t} big /></div>
+          <RatePendingCard t={t} onOpenProfile={onOpenProfile} />
           <div style={{display:"flex",gap:10,marginBottom:22}}>
             <Btn onClick={()=>setMode("edit")} t={t} style={{flex:1,padding:"11px"}}>Modifier le profil</Btn>
             <Btn onClick={shareProfile} t={t} style={{flex:1,padding:"11px"}}>Partager le profil</Btn>
@@ -808,7 +891,7 @@ function SettingsPage({glassOn=true, onToggleGlass, isPrivate=false, onTogglePri
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 23/12-H · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-A · Fait avec ♥</p>
     </div>
   );
 }
@@ -1718,7 +1801,7 @@ function ActivityDetail({activity,currentUser,onBack,onAccept,onReject,onSendMes
               <div key={u.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"8px 0",borderTop:`1px solid ${t.border}`}}>
                 <div style={{display:"flex",alignItems:"center",gap:10,cursor:"pointer"}} onClick={()=>onOpenProfile(u)}>
                   <Avatar user={u} size={32} t={t} />
-                  <span style={{color:t.text,fontSize:14,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif"}}>{u.name}</span>
+                  <div style={{display:"flex",flexDirection:"column",gap:2}}><span style={{color:t.text,fontSize:14,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif"}}>{u.name}</span><FriendlyBadge id={u.id} t={t} /></div>
                 </div>
                 <div style={{display:"flex",gap:8}}>
                   <button onClick={()=>onAccept(activity.id,u.id)} style={{padding:"6px 14px",borderRadius:8,background:t.greenBg,border:`1px solid ${t.green}44`,color:t.green,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12,cursor:"pointer"}}>✓</button>
@@ -2966,7 +3049,7 @@ function StoryCamera({ onClose, onFile, onTextStory }) {
   const open = async (m) => {
     stopStream(); setReady(false); setZoom(1); zoomRef.current = 1;
     if (!navigator.mediaDevices?.getUserMedia) { setErr("no-camera"); return; }
-    const video = { facingMode: { ideal: m }, width: { ideal: 1080 }, height: { ideal: 1920 } };
+    const video = { facingMode: { ideal: m }, width: { ideal: 1440 }, height: { ideal: 1920 }, aspectRatio: { ideal: 3 / 4 } };
     let s = null;
     try { s = await navigator.mediaDevices.getUserMedia({ video, audio: AUDIO_HQ }); }
     catch { try { s = await navigator.mediaDevices.getUserMedia({ video }); } catch (e) { setErr(e?.name || "denied"); return; } }
@@ -2974,6 +3057,8 @@ function StoryCamera({ onClose, onFile, onTextStory }) {
     stream.current = s; setErr(null);
     let caps = {}; try { caps = track()?.getCapabilities?.() || {}; } catch {}
     setTorchOK(!!caps.torch); setZoomCap(caps.zoom ? { min: caps.zoom.min || 1, max: Math.min(caps.zoom.max || 1, 8) } : null);
+    // zoom matériel remis à sa valeur la plus large (1×), sans recadrage
+    try { const zc = caps.zoom; if (zc) await track()?.applyConstraints({ advanced: [{ zoom: Math.max(zc.min || 1, 1) }] }); } catch {}
     const v = vref.current; if (v) { v.srcObject = s; try { await v.play(); } catch {} setReady(true); }
   };
   useEffect(() => { alive.current = true; open(facing); return () => { alive.current = false; clearInterval(cdTimer.current); cancelAnimationFrame(raf.current); clearTimeout(holdTimer.current); try { recRef.current?.state === "recording" && recRef.current.stop(); } catch {} stopStream(); }; }, [facing]);
@@ -3873,7 +3958,8 @@ function PostViewer({ post, me, onClose, onOpenProfile, onDelete, actions, t }) 
 }
 
 // ── Souvenirs : défilement plein écran façon TikTok ──
-const FeedItem = React.memo(function FeedItem({ p, me, actions, onOpenComments, onOpenProfile, t }) {
+const FeedItem = React.memo(function FeedItem({ p, me, actions, onOpenComments, onOpenProfile, t, idx = 99 }) {
+  const early = idx < 4;
   const ref = useRef(null), vref = useRef(null);
   const [muted, setMuted] = useState(true);
   const [burst, setBurst] = useState(false);
@@ -3902,7 +3988,7 @@ const FeedItem = React.memo(function FeedItem({ p, me, actions, onOpenComments, 
   const cap = p.caption || "";
   const long = cap.length > 90 && !full;
   return (
-    <article ref={ref} style={{ marginBottom: 18, borderBottom: `1px solid ${t.border}`, paddingBottom: 6, contentVisibility: "auto", containIntrinsicSize: "520px" }}>
+    <article ref={ref} style={{ marginBottom: 18, borderBottom: `1px solid ${t.border}`, paddingBottom: 6, ...(early ? {} : { contentVisibility: "auto", containIntrinsicSize: "520px" }) }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 2px" }}>
         <div onClick={() => onOpenProfile(p.author)} style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", flex: 1, minWidth: 0 }}>
           <Avatar user={p.author} size={34} t={t} />
@@ -3923,7 +4009,7 @@ const FeedItem = React.memo(function FeedItem({ p, me, actions, onOpenComments, 
       <div onClick={tap} style={{ position: "relative", background: "#000", borderRadius: 4, overflow: "hidden", aspectRatio: "4 / 5", maxHeight: "72vh", width: "100%" }}>
         {multi ? <MultiMedia media={media} active={inView} muted={muted} onToggleMute={() => setMuted(m => !m)} /> : p.media_type === "video"
           ? <video ref={vref} src={p.url} loop muted={muted} playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "cover", background: "#000" }} />
-          : <img src={p.url} alt="" loading="lazy" decoding="async" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />}
+          : <img src={p.url} alt="" loading={early ? "eager" : "lazy"} decoding={early ? "auto" : "async"} onError={e => { const im = e.currentTarget; if (!im.dataset.r) { im.dataset.r = "1"; setTimeout(() => { im.src = p.url + (p.url.includes("?") ? "&" : "?") + "r=1"; }, 600); } }} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />}
         {burst && <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", animation: "slideUp .4s ease" }}><HeartIcon size={96} filled color="#fff" /></div>}
         {!multi && p.media_type === "video" && <button onClick={e => { e.stopPropagation(); setMuted(m => !m); }} aria-label="Son" style={{ position: "absolute", right: 10, bottom: 10, width: 30, height: 30, borderRadius: "50%", border: "none", background: "rgba(0,0,0,0.6)", color: "#fff", fontSize: 14, cursor: "pointer" }}>{muted ? "🔇" : "🔊"}</button>}
       </div>
@@ -4012,8 +4098,8 @@ function GalleryPage({ me, posts, stories, activities, friendIds, friendUsers, a
           return (b.created_at||"").localeCompare(a.created_at||"");
         });
         return (<>
-          {list.slice(0, lim).map(p=>(
-            <FeedItem key={p.id} p={p} me={me} actions={actions} onOpenComments={q=>setViewId(q.id)} onOpenProfile={onOpenProfile} t={t} />
+          {list.slice(0, lim).map((p,i)=>(
+            <FeedItem key={p.id} idx={i} p={p} me={me} actions={actions} onOpenComments={q=>setViewId(q.id)} onOpenProfile={onOpenProfile} t={t} />
           ))}
           {list.length > lim && <div ref={moreRef} style={{height:40}} />}
         </>);
@@ -4729,6 +4815,15 @@ export default function App() {
   const [usedToday, setUsedToday] = useState(null);
   const [posts, setPosts] = useState([]);
   const [stories, setStories] = useState([]);
+  const [ratingStats, setRatingStats] = useState({}), [ratingPending, setRatingPending] = useState([]), [ratingMine, setRatingMine] = useState({});
+  const refreshRatings = useCallback(async () => {
+    const meId = me0?.id; if (!meId) return;
+    try { const st = await api.friendlyStats(); const m = {}; st.forEach(r => { m[r.user_id] = { avg: r.avg, n: r.n }; }); setRatingStats(m); } catch {}
+    try { setRatingPending(await api.myPendingRatings()); } catch {}
+    try { const mr = await api.myRatings(meId); const m = {}; mr.forEach(r => { m[r.rated_id] = r.stars; }); setRatingMine(m); } catch {}
+  }, [me0?.id]);
+  RATING.stats = ratingStats; RATING.pending = ratingPending; RATING.mine = ratingMine;
+  RATING.submit = async (id, stars) => { try { await api.rateUser(me0.id, id, stars); await refreshRatings(); } catch (e) { fail(e); } };
   const refreshPosts = useCallback(()=>api.listPosts().then(r=>setPosts(r.map(p=>({...p,author:shapeUser(p.author)})))).catch(console.error),[]);
   const refreshStories = useCallback(()=>api.listStories().then(r=>setStories(r.map(x=>({...x,author:shapeUser(x.author)})))).catch(console.error),[]);
   const [sharePost, setSharePost] = useState(null);
@@ -4813,6 +4908,8 @@ export default function App() {
   const pg = useRef({}).current;
   const [page, setPage] = useState("home"); // home | detail | profile | friends | settings | dm | map | notifs
   useEffect(()=>{ if (me0 && (page==="gallery"||page==="profile"||page==="friends")) { refreshPosts(); refreshStories(); } },[page, me0?.id]);
+  useEffect(()=>{ if (me0) refreshRatings(); },[page, profileUser?.id, me0?.id]);
+  useEffect(()=>{ const f=()=>{ if (document.visibilityState==="visible" && me0 && (page==="gallery"||page==="profile")) refreshPosts(); }; document.addEventListener("visibilitychange",f); return ()=>document.removeEventListener("visibilitychange",f); },[page, me0?.id]);
   const [selectedId, setSelectedId] = useState(null);
   const [detailBack, setDetailBack] = useState("home");
   const mapViewRef = useRef(null);
