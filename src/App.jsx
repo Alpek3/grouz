@@ -942,7 +942,7 @@ function SettingsPage({glassOn=true, onToggleGlass, notifyNearby=true, onToggleN
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-M · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-N · Fait avec ♥</p>
     </div>
   );
 }
@@ -2295,7 +2295,7 @@ function recolorTile(d) {
     if (o) { d[i] = o[0]; d[i + 1] = o[1]; d[i + 2] = o[2]; }
   }
 }
-function addBaseLayers(L, map, isDark) {
+function addRasterLayers(L, map, isDark) {
   const at = "Tiles © Esri — © OpenStreetMap";
   if (CARTO_KEY) {
     L.tileLayer(`https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`, { maxZoom: 19, subdomains: "abcd", attribution: "© OpenStreetMap © CARTO" }).addTo(map);
@@ -2329,6 +2329,57 @@ function addBaseLayers(L, map, isDark) {
   });
   new Layer({ maxZoom: 19, attribution: at }).addTo(map);
 }
+// ── Carte vectorielle (textes nets à tout zoom) : OpenFreeMap, recolorée façon Google Maps ──
+function recolorStyle(style) {
+  const GREEN = "#cdeed4", WATER = "#a8d5f2";
+  (style.layers || []).forEach(l => {
+    const id = String(l.id || ""), sl = String(l["source-layer"] || ""), p = (l.paint = l.paint || {});
+    if (l.type === "background") { p["background-color"] = "#e8f6ec"; return; }
+    if (l.type === "fill-extrusion") { p["fill-extrusion-color"] = "#e4e4ea"; return; }
+    if (l.type === "fill") {
+      if (sl === "water") p["fill-color"] = WATER;
+      else if (sl === "building") p["fill-color"] = "#e6e6ec";
+      else if (sl === "landcover") p["fill-color"] = /wood|forest/.test(id) ? "#c4eacd" : /farm|crop|agri/.test(id) ? "#f2efe6" : /sand|beach/.test(id) ? "#f2ead2" : "#d6f1dc";
+      else if (sl === "landuse" || sl === "park") p["fill-color"] = /park|garden|golf|pitch|playground|meadow|grass|cemetery|forest|wood|scrub|nature|recreation|zoo/.test(id) ? GREEN : /farm|agri|orchard|vineyard|allotment/.test(id) ? "#f2efe6" : "#f4f4f6";
+      else if (sl === "transportation") p["fill-color"] = "#ffffff";
+      return;
+    }
+    if (l.type === "line") {
+      if (sl === "waterway" || sl === "water") { p["line-color"] = WATER; return; }
+      if (sl === "transportation") {
+        if (/rail|ferry|subway|funicular|cable|aerialway/.test(id)) { p["line-color"] = "#bdbdc6"; return; }
+        const casing = /casing|outline|case/.test(id);
+        const c = /motorway|trunk/.test(id) ? ["#8b95c4", "#dfe3f3"] : /primary/.test(id) ? ["#98a1cc", "#e3e6f4"] : /secondary|tertiary/.test(id) ? ["#aab2d4", "#e9ebf6"] : ["#cdd2e5", "#f3f4fa"];
+        p["line-color"] = casing ? c[1] : c[0]; return;
+      }
+      return;
+    }
+    if (l.type === "symbol" && l.layout && l.layout["text-field"]) {
+      const water = /water|waterway|ocean|sea|lake|river/.test(id);
+      p["text-color"] = water ? "#4b8cc4" : /road|highway|transport/.test(id) ? "#5f6368" : "#2d3035";
+      p["text-halo-color"] = "rgba(255,255,255,0.95)"; p["text-halo-width"] = 1.5; p["text-halo-blur"] = 0.2;
+    }
+  });
+  return style;
+}
+async function addVectorLayer(L, map) {
+  const ml = await import("maplibre-gl");
+  window.L = L; window.maplibregl = ml.default || ml;
+  await import("@maplibre/maplibre-gl-leaflet");
+  await import("maplibre-gl/dist/maplibre-gl.css");
+  if (!L.maplibreGL) throw new Error("plugin");
+  const style = await (await fetch("https://tiles.openfreemap.org/styles/liberty")).json();
+  const layer = L.maplibreGL({ style: recolorStyle(style), attribution: "© OpenFreeMap © OpenMapTiles · Données © OpenStreetMap" });
+  layer.addTo(map);
+  return layer;
+}
+function addBaseLayers(L, map, isDark) {
+  if (map._gzBase) return; map._gzBase = true;
+  let raster = false;
+  const fallback = () => { if (raster || !map._container?.isConnected) return; raster = true; addRasterLayers(L, map, isDark); };
+  addVectorLayer(L, map).catch(fallback);
+}
+
 function MapPage({ activities, currentUser, onOpenActivity, userPos, onRequestLocation, viewRef, friendLocs = [], friendShare = false, onToggleFriendShare, onOpenProfile, t }) {
   const mapRef = useRef(null);
   const leafletRef = useRef(null);
@@ -2507,7 +2558,6 @@ function MapPage({ activities, currentUser, onOpenActivity, userPos, onRequestLo
     if (!leafletRef.current || !mapReady) return;
     
     const map = leafletRef.current;
-    map.eachLayer(l => { if (l._url) map.removeLayer(l); });
     addBaseLayers(L, map, isDark);
     mapRef.current?.classList.toggle("grouz-map-dark", isDark);
   }, [isDark, mapReady]);
