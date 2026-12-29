@@ -2176,13 +2176,13 @@ function recolorTile(d) {
     let h = 0;
     if (dl) { h = mx === r ? ((g - b) / dl) % 6 : mx === g ? (b - r) / dl + 2 : (r - g) / dl + 4; h *= 60; if (h < 0) h += 360; }
     let o = null;
-    if (sat < 0.07 && l > 0.86) o = [255 - (255 - r) * 0.2, 255 - (255 - g) * 0.2, 255 - (255 - b) * 0.2];   // fond beige → blanc
+    if (h >= 78 && h < 170 && sat >= 0.035) o = lerp([160, 220, 130], Math.min(1, sat / 0.1));               // parcs, forêts → vert bien visible
+    else if (sat < 0.07 && l > 0.86) o = [255 - (255 - r) * 0.1, 255 - (255 - g) * 0.1, 255 - (255 - b) * 0.1];   // fond beige → blanc
     else if (h >= 5 && h < 68 && sat >= 0.12) {                // routes colorées → gris
       const k = Math.min(1, (sat - 0.08) / 0.4);
-      o = lerp(h < 30 ? [140, 140, 148] : h < 44 ? [172, 172, 180] : [205, 205, 212], k);
+      o = lerp(h < 30 ? [130, 130, 138] : h < 44 ? [165, 165, 174] : [200, 200, 208], k);
     }
-    else if (h >= 78 && h < 170 && sat >= 0.08) o = lerp([185, 228, 165], Math.min(1, sat / 0.18));          // parcs, forêts → vert
-    else if (h >= 180 && h < 265 && sat >= 0.1 && l > 0.6) o = lerp([150, 205, 245], Math.min(1, sat / 0.22));  // eau → bleu
+    else if (h >= 180 && h < 265 && sat >= 0.1 && l > 0.6) o = lerp([140, 200, 250], Math.min(1, sat / 0.22));  // eau → bleu
     if (o) { d[i] = o[0]; d[i + 1] = o[1]; d[i + 2] = o[2]; }
   }
 }
@@ -2193,21 +2193,28 @@ function addBaseLayers(L, map, isDark) {
     return;
   }
   const url = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
+  const hi = (window.devicePixelRatio || 1) >= 1.5;
+  const load = (src) => new Promise(res => {
+    const im = new Image(); im.crossOrigin = "anonymous";
+    im.onload = () => res({ im, cors: true });
+    im.onerror = () => { const p = new Image(); p.onload = () => res({ im: p, cors: false }); p.onerror = () => res(null); p.src = src; };
+    im.src = src;
+  });
   const Layer = L.GridLayer.extend({
     createTile(coords, done) {
-      const c = document.createElement("canvas"); c.width = c.height = 256;
-      const src = L.Util.template(url, { z: coords.z, x: coords.x, y: coords.y });
-      const draw = (img, cors) => {
-        const ctx = c.getContext("2d"); ctx.drawImage(img, 0, 0);
-        if (cors) { try { const id = ctx.getImageData(0, 0, 256, 256); recolorTile(id.data); ctx.putImageData(id, 0, 0); } catch {} }
+      const up = hi && coords.z < 19, N = up ? 2 : 1, S = N * 256;
+      const c = document.createElement("canvas"); c.width = c.height = S;
+      const jobs = [];
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+        const z = coords.z + (up ? 1 : 0), x = coords.x * N + i, y = coords.y * N + j;
+        jobs.push(load(L.Util.template(url, { z, x, y })).then(r => ({ r, i, j })));
+      }
+      Promise.all(jobs).then(list => {
+        const ctx = c.getContext("2d"); let cors = true;
+        list.forEach(({ r, i, j }) => { if (r) { ctx.drawImage(r.im, i * 256, j * 256); if (!r.cors) cors = false; } });
+        if (cors) { try { const id = ctx.getImageData(0, 0, S, S); recolorTile(id.data); ctx.putImageData(id, 0, 0); } catch {} }
         done(null, c);
-      };
-      const img = new Image(); img.crossOrigin = "anonymous";
-      img.onload = () => draw(img, true);
-      img.onerror = () => {                       // sans autorisation CORS : tuile d'origine, non recolorée
-        const p = new Image(); p.onload = () => draw(p, false); p.onerror = () => done(null, c); p.src = src;
-      };
-      img.src = src;
+      });
       return c;
     },
   });
