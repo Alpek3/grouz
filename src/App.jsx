@@ -944,7 +944,7 @@ function SettingsPage({glassOn=true, onToggleGlass, notifyNearby=true, onToggleN
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 29/12-R · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 30/12-A · Fait avec ♥</p>
     </div>
   );
 }
@@ -1016,9 +1016,9 @@ function useVoiceRecorder() {
         if (ctx.state !== "running") { try { await ctx.resume(); } catch {} }
         if (ctx.state === "running") {
           const src = ctx.createMediaStreamSource(stream), comp = ctx.createDynamicsCompressor(), gain = ctx.createGain(), lim = ctx.createDynamicsCompressor(), dst = ctx.createMediaStreamDestination();
-          comp.threshold.value = -30; comp.knee.value = 24; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.2;
-          gain.gain.value = 1.5;
-          lim.threshold.value = -6; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.1;
+          comp.threshold.value = -36; comp.knee.value = 20; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2;
+          gain.gain.value = 2.6;
+          lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
           src.connect(comp); comp.connect(gain); gain.connect(lim); lim.connect(dst);
           recStream = dst.stream; acRef.current = ctx;
         } else { try { ctx.close(); } catch {} }
