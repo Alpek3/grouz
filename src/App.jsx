@@ -129,6 +129,18 @@ function StoryAd({ index = 0, prem, onDone, onAction }) {
     </div>
   );
 }
+// Vraie pub Google (AdMob) si disponible, sinon l'annonce maison ci-dessus
+function StoryAdSlot(props) {
+  const [mode, setMode] = useState(props.prem || !ads.interstitialSupported() ? "house" : "wait");
+  useEffect(() => {
+    if (mode !== "wait") return;
+    let on = true;
+    ads.showInterstitial().then(ok => { if (!on) return; if (ok) props.onDone(); else setMode("house"); });
+    return () => { on = false; };
+  }, []);
+  if (mode === "wait") return <div style={{position:"fixed",inset:0,zIndex:2100,background:"#000"}} />;
+  return <StoryAd {...props} />;
+}
 // Pub dans le fil des souvenirs : une carte « Sponsorisé » toutes les 3 publications
 function FeedAd({ index = 0, t }) {
   const list = adsFor(false), ad = list[index % list.length];
@@ -944,7 +956,7 @@ function SettingsPage({glassOn=true, onToggleGlass, notifyNearby=true, onToggleN
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 30/12-A · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 30/12-B · Fait avec ♥</p>
     </div>
   );
 }
@@ -3990,6 +4002,7 @@ function StoryViewer({ groups, startGroup, me, onClose, onDelete, actions, t }) 
   const elapsed = useRef(0);
   const [ad, setAd] = useState(null), crossed = useRef(0);
   useEffect(() => { voiceSpeaker(true); return () => { voiceSpeaker(false); }; }, []);
+  useEffect(() => { if (!me.is_premium) ads.preloadInterstitial(); }, []);
   const vref = useRef(null), aref = useRef(null);
   const group = groups[gi]; const story = group?.items[si];
   const next = useCallback(() => {
@@ -4011,7 +4024,7 @@ function StoryViewer({ groups, startGroup, me, onClose, onDelete, actions, t }) 
     return ()=>clearInterval(id);
   },[story?.id, next, paused]);
   useEffect(()=>{ const v = vref.current; if (v) { if (paused) v.pause(); else v.play?.().catch(()=>{}); } const a = aref.current; if (a) { if (paused) a.pause(); else a.play?.().catch(()=>{}); } },[paused, story?.id]);
-  if (ad) return <StoryAd index={ad.k} prem={!!me.is_premium} onDone={()=>{ setGi(ad.to); setSi(0); setProg(0); setAd(null); setPaused(false); }} onAction={a=>{ fireAd(a); onClose(); }} />;
+  if (ad) return <StoryAdSlot index={ad.k} prem={!!me.is_premium} onDone={()=>{ setGi(ad.to); setSi(0); setProg(0); setAd(null); setPaused(false); }} onAction={a=>{ fireAd(a); onClose(); }} />;
   if (!story) return null;
   const mine = story.user_id === me.id;
   const liked = !!likedMap[story.id];
@@ -5680,7 +5693,7 @@ export default function App() {
     check();
     return ()=>{ mo.disconnect(); cancelAnimationFrame(raf); };
   },[]);
-  const adsOn = false && ads.adsSupported() && !!uid && !me0?.is_premium && ["home","gallery","friends","messages","profile","settings"].includes(page) && !overlayOpen && !calls.busy;
+  const adsOn = ads.bannerSupported() && !!uid && !me0?.is_premium && page==="gallery" && !overlayOpen && !calls.busy;
   useEffect(()=>{
     if (!ads.adsSupported()) return;
     const probe = document.createElement("div"); probe.style.cssText = "position:absolute;visibility:hidden;padding-bottom:env(safe-area-inset-bottom, 0px)";
