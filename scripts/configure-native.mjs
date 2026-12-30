@@ -10,6 +10,10 @@ import path from "node:path";
 const root = process.cwd();
 const build = process.env.BUILD_NUMBER;
 const log = (m) => console.log("• " + m);
+const TEST_MODE = process.env.VITE_ADS_TEST === "true";   // pubs factices de Google, pour essayer sans compte AdMob
+const ADMOB_IOS = process.env.ADMOB_APP_ID_IOS || (TEST_MODE ? "ca-app-pub-3940256099942544~1458002511" : "");
+const ADMOB_ANDROID = process.env.ADMOB_APP_ID_ANDROID || (TEST_MODE ? "ca-app-pub-3940256099942544~3347511713" : "");
+
 
 // ───────────── Android ─────────────
 const manifestPath = path.join(root, "android/app/src/main/AndroidManifest.xml");
@@ -28,8 +32,8 @@ if (fs.existsSync(manifestPath)) {
   if (!xml.includes("android.hardware.camera"))
     add += `    <uses-feature android:name="android.hardware.camera" android:required="false" />\n`;
   // AdMob : identifiant de l'application (publicités)
-  const adAndroid = process.env.ADMOB_APP_ID_ANDROID || "ca-app-pub-3940256099942544~3347511713";   // identifiant de TEST par défaut
-  if (process.env.ADMOB_APP_ID_ANDROID && !xml.includes("com.google.android.gms.ads.APPLICATION_ID")) {
+  const adAndroid = ADMOB_ANDROID;
+  if (ADMOB_ANDROID && !xml.includes("com.google.android.gms.ads.APPLICATION_ID")) {
     xml = xml.replace(/<\/application>/, `        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${adAndroid}" />\n    </application>`);
     log("AndroidManifest : identifiant AdMob ajouté" + (process.env.ADMOB_APP_ID_ANDROID ? "" : " (identifiant de TEST)"));
   }
@@ -73,9 +77,9 @@ const plistPath = path.join(root, "ios/App/App/Info.plist");
 if (fs.existsSync(plistPath)) {
   let plist = fs.readFileSync(plistPath, "utf8");
   const keys = {
-    ...(process.env.ADMOB_APP_ID_IOS ? {
+    ...(ADMOB_IOS ? {
       NSUserTrackingUsageDescription: "GrouZ utilise cet identifiant pour t'afficher des publicités plus pertinentes. Tu peux refuser sans rien perdre.",
-      GADApplicationIdentifier: process.env.ADMOB_APP_ID_IOS,
+      GADApplicationIdentifier: ADMOB_IOS,
     } : {}),
     NSLocationWhenInUseUsageDescription: "GrouZ utilise ta position pour centrer la carte sur toi et te proposer des sorties et des personnes près de chez toi.",
     NSMicrophoneUsageDescription: "GrouZ utilise le micro pour tes messages vocaux et tes appels.",
@@ -85,7 +89,7 @@ if (fs.existsSync(plistPath)) {
   let add = "";
   for (const [k, v] of Object.entries(keys))
     if (!plist.includes(`<key>${k}</key>`)) add += `\t<key>${k}</key>\n\t<string>${v}</string>\n`;
-  if (process.env.ADMOB_APP_ID_IOS && !plist.includes("<key>SKAdNetworkItems</key>"))
+  if (ADMOB_IOS && !plist.includes("<key>SKAdNetworkItems</key>"))
     add += `\t<key>SKAdNetworkItems</key>\n\t<array>\n\t\t<dict>\n\t\t\t<key>SKAdNetworkIdentifier</key>\n\t\t\t<string>cstr6suwn9.skadnetwork</string>\n\t\t</dict>\n\t</array>\n`;
   if (!plist.includes("<key>ITSAppUsesNonExemptEncryption</key>"))
     add += `\t<key>ITSAppUsesNonExemptEncryption</key>\n\t<false/>\n`;   // pas de chiffrement propriétaire
