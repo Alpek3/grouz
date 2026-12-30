@@ -956,7 +956,7 @@ function SettingsPage({glassOn=true, onToggleGlass, notifyNearby=true, onToggleN
         <Row icon="🗑" label="Supprimer mon compte" onClick={onDeleteAccount} right={<span style={{color:t.accent}}>›</span>} />
         <Row icon="🚪" label="Se déconnecter" onClick={onLogout} right={<span style={{color:t.accent,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:12}}>→</span>} />
       </div>
-      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 30/12-B · Fait avec ♥</p>
+      <p style={{textAlign:"center",color:t.text3,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif",fontSize:10,marginTop:24}}>GrouZ v2.0.0 · version 30/12-C · Fait avec ♥</p>
     </div>
   );
 }
@@ -2443,12 +2443,19 @@ function MapPage({ activities, currentUser, onOpenActivity, userPos, onRequestLo
       zoomControl: false,
       attributionControl: false,
     });
-    L.control.attribution({ prefix: false, position: "bottomleft" }).addTo(map);
+    // Mentions légales des cartes (obligatoires) : réduites à un petit « i », qu'on touche pour les lire
+    const attrCtl = L.control.attribution({ prefix: false, position: "bottomleft" }).addTo(map);
+    {
+      const el = attrCtl.getContainer();
+      el.classList.add("gz-attr", "closed");
+      L.DomEvent.disableClickPropagation(el);
+      el.addEventListener("click", () => el.classList.toggle("closed"));
+      map.on("movestart", () => el.classList.add("closed"));
+    }
 
     // Tuile selon le thème — style sombre ou clair
     addBaseLayers(L, map, isDark);
     L.control.zoom({ position: "bottomright" }).addTo(map);
-    L.control.attribution({ prefix: false }).addTo(map);
 
     leafletRef.current = map;
     map.on("zoomend", () => renderRef.current && renderRef.current());
@@ -5892,6 +5899,10 @@ export default function App() {
         .leaflet-bottom{margin-bottom:calc(92px + env(safe-area-inset-bottom, 0px));}
         .leaflet-control-zoom a{background:${t.navBg}!important;color:${t.text}!important;border-color:${t.border}!important;}
         .leaflet-control-attribution{font-size:9px!important;background:transparent!important;color:#777!important;}
+        .gz-attr{margin:0 0 6px 8px!important;border-radius:11px!important;background:rgba(255,255,255,0.85)!important;padding:2px 8px!important;max-width:calc(100vw - 90px);line-height:1.35;}
+        .gz-attr.closed{width:22px;height:22px;padding:0!important;border-radius:50%!important;font-size:0!important;position:relative;background:rgba(255,255,255,0.7)!important;}
+        .gz-attr.closed *{display:none!important;}
+        .gz-attr.closed::before{content:"i";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:italic 700 13px Georgia,serif;color:#555;}
         .leaflet-bar{border:1px solid ${t.border}!important;border-radius:10px!important;overflow:hidden;}
       `}</style>
 
