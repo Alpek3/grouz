@@ -40,24 +40,57 @@ const fromPhoton = (f, bias) => {
   };
 };
 
-export async function searchPlaces(q, { bias, signal } = {}) {
-  q = (q || "").trim(); if (q.length < 2) return [];
+// Combine le signal de l'utilisateur et un délai maximum
+const withTimeout = (signal, ms) => {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  const onAbort = () => ctrl.abort();
+  if (signal) { if (signal.aborted) ctrl.abort(); else signal.addEventListener("abort", onAbort); }
+  return { signal: ctrl.signal, done: () => { clearTimeout(t); signal && signal.removeEventListener("abort", onAbort); } };
+};
+
+async function viaPhoton(q, bias, signal) {
+  const u = new URL("https://photon.komoot.io/api/");
+  u.searchParams.set("q", q); u.searchParams.set("limit", "10"); u.searchParams.set("lang", "fr");
+  if (bias) { u.searchParams.set("lat", bias.lat); u.searchParams.set("lon", bias.lon); u.searchParams.set("location_bias_scale", "0.4"); }
+  const w = withTimeout(signal, 4500);
   try {
-    const u = new URL("https://photon.komoot.io/api/");
-    u.searchParams.set("q", q); u.searchParams.set("limit", "10"); u.searchParams.set("lang", "fr");
-    if (bias) { u.searchParams.set("lat", bias.lat); u.searchParams.set("lon", bias.lon); u.searchParams.set("location_bias_scale", "0.4"); }
-    const r = await fetch(u, { signal }); if (!r.ok) throw new Error("photon");
+    const r = await fetch(u, { signal: w.signal }); if (!r.ok) throw new Error("photon");
     const j = await r.json();
-    const out = (j.features || []).map(f => fromPhoton(f, bias));
     const seen = new Set();
-    return out.filter(x => { const k = x.name + "|" + x.sub; if (seen.has(k)) return false; seen.add(k); return true; });
-  } catch (e) {
-    if (e.name === "AbortError") throw e;
-    // secours : adresses et communes de France
-    const r = await fetch(`https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(q)}&limit=6&autocomplete=1`, { signal });
+    return (j.features || []).map(f => fromPhoton(f, bias)).filter(x => { const k = x.name + "|" + x.sub; if (seen.has(k)) return false; seen.add(k); return true; });
+  } finally { w.done(); }
+}
+
+// Adresses et communes de France (service public, très fiable pour les villes)
+async function viaAdresse(q, bias, signal) {
+  const w = withTimeout(signal, 6000);
+  try {
+    const r = await fetch(`https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(q)}&limit=6&autocomplete=1`, { signal: w.signal }); if (!r.ok) throw new Error("adresse");
     const j = await r.json();
     return (j.features || []).map(f => { const p = f.properties; return { name: p.type === "municipality" ? p.city : p.name, sub: `${p.postcode} ${p.type === "municipality" ? "" : p.city}`.trim(), lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], icon: "📍", label: p.type === "municipality" ? `${p.city} ${p.postcode}` : p.label, dist: bias ? km(bias.lat, bias.lon, f.geometry.coordinates[1], f.geometry.coordinates[0]) : null, poi: false }; });
+  } finally { w.done(); }
+}
+
+// Les deux services sont interrogés en même temps : si l'un est lent, en panne ou vide, l'autre prend le relais
+export async function searchPlaces(q, { bias, signal } = {}) {
+  q = (q || "").trim(); if (q.length < 2) return [];
+  const a = viaPhoton(q, bias, signal).then(v => ({ v }), e => ({ e }));
+  const b = viaAdresse(q, bias, signal).then(v => ({ v }), e => ({ e }));
+  // Photon a 1,2 s pour répondre ; sinon, si l'autre service a déjà des résultats, on les montre tout de suite
+  const quick = await Promise.race([a, new Promise(r => setTimeout(() => r(null), 1200))]);
+  if (quick === null) {
+    const rb0 = await Promise.race([b, a.then(() => null)]);
+    if (rb0 && rb0.v && rb0.v.length) return rb0.v;
   }
+  const ra = await a;
+  if (signal && signal.aborted) { const e = new Error("abort"); e.name = "AbortError"; throw e; }
+  if (ra.v && ra.v.length) return ra.v;
+  const rb = await b;
+  if (signal && signal.aborted) { const e = new Error("abort"); e.name = "AbortError"; throw e; }
+  if (rb.v && rb.v.length) return rb.v;
+  if (ra.v || rb.v) return [];            // un service a répondu : simplement aucun résultat
+  throw (ra.e || rb.e || new Error("places"));
 }
 
 export async function nearbyPlaces(cat, { lat, lon }, { radius = 8000, signal } = {}) {
